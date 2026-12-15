@@ -68,6 +68,8 @@ export interface TicketView {
   number: number;
   createdAt: string;
   authorName: string | null;
+  /** Ya no se ve en cocina cuando el mesero la marcó lista. */
+  ready: boolean;
   items: TicketItemView[];
 }
 
@@ -101,7 +103,7 @@ export async function getActiveOrderForTable(
 
   const { data: tickets, error: tErr } = await supabase
     .from("tickets")
-    .select("id, number, created_at, created_by")
+    .select("id, number, created_at, created_by, kitchen_status")
     .eq("order_id", order.id)
     .order("number");
   if (tErr) throw tErr;
@@ -167,6 +169,7 @@ export async function getActiveOrderForTable(
       number: t.number,
       createdAt: t.created_at,
       authorName: t.created_by ? (names.get(t.created_by) ?? null) : null,
+      ready: t.kitchen_status === "completed",
       items: (lines ?? [])
         .filter((i) => i.ticket_id === t.id)
         .map((i) => ({

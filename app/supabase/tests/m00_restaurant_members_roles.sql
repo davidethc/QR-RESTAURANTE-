@@ -104,6 +104,9 @@ begin
   foreach v_bad slice 1 in array array[
     array['ADMIN', 'DUENO'],
     array['SUPER_ADMIN', 'SUPER_ADMIN'],
+    array['MEMBERS_ADMIN', 'MEMBERS_ADMIN'],
+    array['BRANCH_MANAGER', 'BRANCH_MANAGER'],
+    array['MENU_MANAGER', 'MENU_MANAGER'],
     array['WAITER', null]
   ] loop
     begin
@@ -120,7 +123,7 @@ begin
 
   begin
     update public.restaurant_members
-       set roles = array['ADMIN','MEMBERS_ADMIN','BRANCH_MANAGER','MENU_MANAGER','CASHIER','WAITER','KITCHEN']
+       set roles = array['ADMIN','CASHIER','WAITER','KITCHEN']
      where id = (select v from _ctx where k = 'waiter_member');
     insert into _r (test, ok, detail) values ('T02d CHECK acepta el catálogo completo', true, '');
   exception when others then

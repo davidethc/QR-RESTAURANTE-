@@ -14,7 +14,7 @@ import type { ActivePromotion, Promotion, PromotionChannel, PromotionRule } from
 
 /**
  * M13 promotions. Thin wrappers over save_promotion / delete_promotion /
- * get_active_promotions: the RPCs check the role (OWNER, ADMIN, MENU_MANAGER)
+ * get_active_promotions: the RPCs check the role (OWNER, ADMIN)
  * and validate everything again; errors with HINT "field=<name>" come back
  * with `field` so the form paints them next to the field.
  */

@@ -2,32 +2,28 @@ import { describe, expect, it } from "vitest";
 import { resolvePanelRedirect } from "./route-guard";
 
 // Reglas que antes cubría proxy.test.ts: ahora las aplica el layout.
-describe("resolvePanelRedirect: navegación silenciosa con roles combinados", () => {
-  it.each([["WAITER", "/tables"], ["CASHIER", "/orders"], ["KITCHEN", "/kitchen"], ["ADMIN", "/today"]])(
+describe("resolvePanelRedirect", () => {
+  it.each([["WAITER", "/tables"], ["KITCHEN", "/kitchen"], ["ADMIN", "/today"]])(
     "entrada %s → %s sin conservar la marca de entrada",
     (role, expected) => {
       expect(resolvePanelRedirect({ role: "WAITER", roles: [role] }, "/today?entrada=1")).toBe(expected);
     }
   );
   it("niega URL directa antes de renderizar", () => {
-    expect(resolvePanelRedirect({ role: "ADMIN", roles: ["KITCHEN"] }, "/menu?private=1")).toBe("/today");
+    expect(resolvePanelRedirect({ role: "ADMIN", roles: ["KITCHEN"] }, "/menu?private=1")).toBe("/kitchen");
   });
-  it("permite el segundo rol y permite Inicio fuera de la entrada", () => {
-    const member = { role: "WAITER", roles: ["WAITER", "CASHIER"] };
-    expect(resolvePanelRedirect(member, "/orders")).toBeNull();
-    expect(resolvePanelRedirect(member, "/today")).toBeNull();
-  });
-  it("mesero entra a /orders pero no a caja, ventas, reportes, personal ni ajustes", () => {
+  it("el mesero solo entra a mesas", () => {
     const member = { role: "WAITER", roles: ["WAITER"] };
-    expect(resolvePanelRedirect(member, "/orders")).toBeNull();
-    for (const path of ["/cash", "/sales", "/reports", "/staff", "/settings"]) {
-      expect(resolvePanelRedirect(member, path)).toBe("/today");
+    expect(resolvePanelRedirect(member, "/tables")).toBeNull();
+    for (const path of ["/today", "/orders", "/cash", "/sales", "/reports", "/staff", "/settings", "/availability"]) {
+      expect(resolvePanelRedirect(member, path)).toBe("/tables");
     }
   });
-  it("cocina no entra a /orders", () => {
+  it("cocina solo entra a su pantalla", () => {
     expect(resolvePanelRedirect({ role: "KITCHEN", roles: ["KITCHEN"] }, "/orders")).toBe("/kitchen");
+    expect(resolvePanelRedirect({ role: "KITCHEN", roles: ["KITCHEN"] }, "/today")).toBe("/kitchen");
   });
-  it("sin rol con Inicio manda al login", () => {
+  it("sin rol manda al login", () => {
     expect(resolvePanelRedirect({ role: "X", roles: [] }, "/orders")).toBe("/login");
   });
 });

@@ -42,9 +42,6 @@ export function memberFormInput(
     active: values.active,
     emailLoginEnabled: true,
     email: values.email.trim(),
-    ...(values.roles.includes("CASHIER")
-      ? { cashRegisterIds: values.cashRegisterIds }
-      : {}),
     ...(memberId && credentials.generatePin ? { generatePin: true } : {}),
     ...(!memberId || credentials.password
       ? { password: credentials.password }

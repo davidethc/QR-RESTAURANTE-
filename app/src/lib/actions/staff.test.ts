@@ -112,17 +112,10 @@ describe("saveMember: reglas de edición", () => {
     expect(mocks.updateUser.mock.calls[0][1]).not.toHaveProperty("email");
     expect(mocks.revalidate).toHaveBeenCalledWith("/staff");
   });
-  it("comprueba cajas de la misma sucursal y guarda la combinación exacta", async () => {
-    const { db, privileged } = setup({ clientReplies: [reply([{ id: registerId }])] });
-    expect((await saveMember(restaurantId, { ...input, roles: ["WAITER", "CASHIER"], cashRegisterIds: [registerId] })).ok).toBe(true);
-    expect(db.requests[1].calls.eq).toHaveBeenCalledWith("restaurant_id", restaurantId);
-    expect(db.requests[1].calls.eq).toHaveBeenCalledWith("active", true);
-    expect(privileged.requests[3].calls.update).toHaveBeenCalledWith(expect.objectContaining({ roles: ["WAITER", "CASHIER"], cash_register_ids: [registerId] }));
-  });
-  it("rechaza cajas ajenas/inactivas antes de acceder a datos privilegiados", async () => {
-    setup({ clientReplies: [reply([])] });
-    expect((await saveMember(restaurantId, { ...input, roles: ["CASHIER"], cashRegisterIds: [registerId] })).ok).toBe(false);
-    expect(mocks.admin).not.toHaveBeenCalled();
+  it("sin rol Cajero nunca guarda cajas asignadas aunque lleguen", async () => {
+    const { privileged } = setup();
+    expect((await saveMember(restaurantId, { ...input, cashRegisterIds: [registerId] })).ok).toBe(true);
+    expect(privileged.requests[3].calls.update).toHaveBeenCalledWith(expect.objectContaining({ roles: ["WAITER"], cash_register_ids: [] }));
   });
   it("no confía en hasPin del cliente cuando el hash guardado está ausente", async () => {
     const { privileged } = setup({ pinPresent: false });
@@ -292,7 +285,6 @@ describe("saveMember: contrato de errores para el formulario", () => {
   it.each([
     ["fullName", { fullName: "" }, "FULL_NAME_INVALID"],
     ["roles", { roles: ["OWNER"] }, "ROLES_INVALID"],
-    ["cashRegisterIds", { roles: ["WAITER", "CASHIER"], cashRegisterIds: ["inválida"] }, "CASH_REGISTER_INVALID"],
     ["email", { email: "inválido" }, "EMAIL_INVALID"],
     ["password", { password: "corta" }, "PASSWORD_INVALID"],
     ["generatePin", { generatePin: "sí" }, "PIN_INVALID"],
@@ -310,11 +302,9 @@ describe("saveMember: contrato de errores para el formulario", () => {
   it("el bloqueo del acceso por correo se atribuye al interruptor", async () => {
     expect(await saveMember(restaurantId, { ...input, emailLoginEnabled: false })).toMatchObject({ ok: false, field: "emailLoginEnabled", code: "EMAIL_LOGIN_REQUIRED" });
   });
-  it("roles denegados y cajas ajenas tienen códigos estables", async () => {
+  it("roles denegados tienen código estable", async () => {
     setup({ rpcReplies: [reply(false)] });
     expect(await saveMember(restaurantId, input)).toMatchObject({ ok: false, field: "roles", code: "ROLES_FORBIDDEN" });
-    setup({ clientReplies: [reply([])] });
-    expect(await saveMember(restaurantId, { ...input, roles: ["WAITER", "CASHIER"], cashRegisterIds: [registerId] })).toMatchObject({ ok: false, field: "cashRegisterIds", code: "CASH_REGISTER_INVALID" });
   });
   it.each(["email_exists", "email_already_exists", "user_already_exists"])("Auth %s se atribuye al correo en alta y edición", async (authCode) => {
     setup({ rpcReplies: [reply(true)] });

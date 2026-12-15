@@ -6,7 +6,6 @@ import { ArrowLeft, ChevronLeft, ChevronRight, History } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/shared/empty-state";
 import { StatusMetric, StatusPill, StatusStrip } from "@/components/shared/status-strip";
-import { returnTicketToPreparation } from "@/lib/actions/kds";
 import { readKitchenTickets } from "@/lib/queries/staff-client";
 import { notify } from "@/lib/notifications";
 import type { KitchenTicketsPayload } from "@/lib/kds";
@@ -36,12 +35,6 @@ export function KitchenHistory({
     });
   }
 
-  async function giveBack(id: string) {
-    const r = await returnTicketToPreparation(id);
-    if (r.ok) load(offset);
-    return r;
-  }
-
   const last = offset + PAGE >= data.total;
 
   return (
@@ -61,7 +54,7 @@ export function KitchenHistory({
             <EmptyState
               icon={History}
               title="Sin comandas listas"
-              description="Aquí aparecen las comandas que cocina marca como listas."
+              description="Aquí aparecen las comandas que el mesero marca como listas."
               action={
                 <Button asChild variant="outline" className="min-h-12 px-4">
                   <Link href="/kitchen"><ArrowLeft aria-hidden className="size-4" /> Volver a cocina</Link>
@@ -77,8 +70,6 @@ export function KitchenHistory({
                   ticket={t}
                   thresholds={data.thresholds}
                   mode="completed"
-                  action={giveBack}
-                  onDone={() => {}}
                 />
               </li>
             ))}

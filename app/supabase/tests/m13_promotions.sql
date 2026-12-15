@@ -36,7 +36,7 @@ begin
     where restaurant_id = v_r and role = 'OWNER' and status = 'ACTIVE' limit 1;
   select user_id into v_waiter from public.restaurant_members
     where restaurant_id = v_r and role = 'WAITER' and status = 'ACTIVE'
-      and not (roles && array['ADMIN', 'MENU_MANAGER']::text[]) limit 1;
+      and not (roles && array['ADMIN']::text[]) limit 1;
   select p.* into v_prod from public.products p where p.restaurant_id = v_r and p.active and p.available
     and (select count(*) from public.product_variants v where v.product_id = p.id) = 1
     and not exists (select 1 from public.availability a join public.product_variants v on v.id = a.item_id

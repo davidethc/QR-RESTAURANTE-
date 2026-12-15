@@ -51,8 +51,8 @@ function KitchenMetrics({ tickets, thresholds }: { tickets: KitchenTicket[]; thr
 
 /**
  * Tablero de cocina por COMANDAS (tickets), en orden de llegada: la más
- * vieja arriba a la izquierda. Franja de estado arriba con las cifras del
- * semáforo; "Comanda lista" saca la tarjeta al instante (optimista).
+ * vieja arriba a la izquierda. Cocina solo mira; el administrador (en caja)
+ * puede imprimirla y marcarla lista, y entonces sale del tablero.
  */
 export function KitchenBoard({
   restaurantId,
@@ -130,7 +130,7 @@ export function KitchenBoard({
 
   const count = countPendingTickets(data.tickets);
 
-  async function complete(id: string) {
+  async function markReady(id: string) {
     const previous = data;
     setData((d) => ({ ...d, tickets: d.tickets.filter((t) => t.ticket_id !== id) }));
     const r = await completeTicket(id);
@@ -219,8 +219,7 @@ export function KitchenBoard({
                   ticket={t}
                   thresholds={data.thresholds}
                   mode="pending"
-                  action={complete}
-                  onDone={() => {}}
+                  onReady={canManage ? markReady : undefined}
                 />
               </li>
             ))}

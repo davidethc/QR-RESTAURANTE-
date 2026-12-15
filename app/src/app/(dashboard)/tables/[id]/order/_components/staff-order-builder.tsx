@@ -78,6 +78,7 @@ export function StaffOrderBuilder({
   tickets,
   reopenSessionId,
   initialView = "menu",
+  canManageTickets = false,
 }: {
   categories: PublicCategory[];
   topProducts: TopProduct[];
@@ -91,6 +92,8 @@ export function StaffOrderBuilder({
   /** Sesión de la mesa solo si pidió la cuenta: habilita "Reabrir mesa". */
   reopenSessionId: string | null;
   initialView?: View;
+  /** Administrador: imprime la comanda y la marca lista (el mesero solo envía). */
+  canManageTickets?: boolean;
 }) {
   const router = useRouter();
   const cart = useStaffCart();
@@ -558,7 +561,7 @@ export function StaffOrderBuilder({
           </>
         ) : (
           <section aria-label="Ya enviado" className="min-h-0 overflow-y-auto overscroll-contain p-3 pb-28 md:p-4 lg:pb-4">
-            <TicketsDetail tableLabel={tableLabel} tickets={tickets} details={details} linePromos={linePromos} />
+            <TicketsDetail tableLabel={tableLabel} tickets={tickets} details={details} linePromos={linePromos} canManage={canManageTickets} />
           </section>
         )}
 
