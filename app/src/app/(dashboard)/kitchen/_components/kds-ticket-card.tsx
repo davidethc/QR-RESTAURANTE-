@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, CircleCheck, Clock, Flame, MessageSquareWarning, Printer, RotateCcw, Sparkles, TimerReset } from "lucide-react";
+import { Check, CircleCheck, Clock, Flame, MessageSquareWarning, Printer, Sparkles, TimerReset } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useNow } from "@/components/shared/clock";
 import { ActionButton } from "@/components/shared/action-button";
@@ -100,22 +100,20 @@ function TicketHeader({
 }
 
 /**
- * Comanda de cocina: lo que hay que preparar en letra grande, con
- * variantes, extras y notas separados, y un único botón grande para
- * avanzarla. En el historial el botón es secundario (devolver).
+ * Comanda de cocina: lo que hay que preparar en letra grande, con variantes,
+ * extras y notas separados. Cocina solo la mira; el administrador además la
+ * imprime y la marca lista (`onReady`), y entonces sale de la pantalla.
  */
 export function KdsTicketCard({
   ticket,
   thresholds,
   mode,
-  action,
-  onDone,
+  onReady,
 }: {
   ticket: KitchenTicket;
   thresholds: KdsThresholds;
   mode: "pending" | "completed";
-  action: (ticketId: string) => Promise<ActionResult<unknown>>;
-  onDone: () => void;
+  onReady?: (ticketId: string) => Promise<ActionResult<unknown>>;
 }) {
   const who = ticket.customer_name;
   const author = ticket.author_name ?? (ticket.source === "digital_menu" ? "Menú digital" : "Personal");
@@ -191,33 +189,19 @@ export function KdsTicketCard({
           target="_blank"
           rel="noopener"
           aria-label="Imprimir comanda (se abre en otra pestaña)"
-          className={cn(
-            "flex shrink-0 items-center justify-center rounded-control border border-border bg-card text-foreground hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-            pending ? "min-h-14 w-14" : "min-h-12 w-12"
-          )}
+          className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-control border border-border bg-card text-body font-semibold text-foreground hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
-          <Printer aria-hidden className="size-5" />
+          <Printer aria-hidden className="size-5" /> Imprimir
         </a>
-        <ActionButton
-          action={() => action(ticket.ticket_id)}
-          onSuccess={onDone}
-          pendingText={pending ? "Marcando lista…" : "Devolviendo…"}
-          variant={pending ? "default" : "outline"}
-          className={cn(
-            "min-w-0 flex-1 text-body-lg font-semibold",
-            pending ? "min-h-14 bg-money-in text-money-in-foreground hover:bg-money-in/90" : "min-h-12"
-          )}
-        >
-          {pending ? (
-            <>
-              <Check aria-hidden className="size-6" /> Comanda lista
-            </>
-          ) : (
-            <>
-              <RotateCcw aria-hidden className="size-5" /> Devolver a preparación
-            </>
-          )}
-        </ActionButton>
+        {pending && onReady && (
+          <ActionButton
+            action={() => onReady(ticket.ticket_id)}
+            pendingText="Marcando lista…"
+            className="min-h-12 min-w-0 flex-1 bg-money-in text-body font-semibold text-money-in-foreground hover:bg-money-in/90"
+          >
+            <Check aria-hidden className="size-5" /> Comanda lista
+          </ActionButton>
+        )}
       </div>
     </article>
   );

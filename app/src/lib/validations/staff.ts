@@ -39,7 +39,7 @@ export function generateTempPassword(length = 10): string {
 }
 
 
-export const MEMBER_ROLES = ["ADMIN", "MEMBERS_ADMIN", "BRANCH_MANAGER", "MENU_MANAGER", "CASHIER", "WAITER", "KITCHEN"] as const;
+export const MEMBER_ROLES = ["ADMIN", "WAITER", "KITCHEN"] as const;
 export type MemberRole = typeof MEMBER_ROLES[number];
 const memberId = z.string({ error: "Identificador inválido" }).uuid("Identificador inválido");
 
@@ -56,14 +56,10 @@ export const saveMemberSchema = z.object({
   generatePin: z.boolean().optional(),
 }, { error: "Ingresa los datos del miembro" }).transform((input, ctx) => {
   const roles = [...new Set(input.roles)];
-  let cashRegisterIds: string[] = [];
+  // Sin rol Cajero: la caja la maneja el administrador, nadie lleva cajas asignadas.
+  const cashRegisterIds: string[] = [];
   let email: string | undefined;
   let memberPassword: string | undefined;
-  if (roles.includes("CASHIER")) {
-    const parsed = z.array(memberId, { error: "Selecciona las cajas asignadas" }).min(1, "Asigna al menos una caja al cajero").safeParse(input.cashRegisterIds ?? []);
-    if (!parsed.success) for (const issue of parsed.error.issues) ctx.addIssue({ code: "custom", path: ["cashRegisterIds", ...issue.path], message: issue.message });
-    else cashRegisterIds = [...new Set(parsed.data)];
-  }
   if (input.emailLoginEnabled) {
     const parsed = z.string({ error: "Escribe el correo de acceso" }).trim().toLowerCase().email("Correo inválido").safeParse(input.email);
     if (!parsed.success) ctx.addIssue({ code: "custom", path: ["email"], message: parsed.error.issues[0].message });

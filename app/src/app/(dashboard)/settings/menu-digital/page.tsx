@@ -10,7 +10,7 @@ import { DigitalMenuSettingsView } from "./_components/digital-menu-settings";
 export const instant = false;
 export const metadata: Metadata = { title: "Menú digital" };
 
-/** M12 · Configuración › Menú digital (OWNER, ADMIN, BRANCH_MANAGER — same as can_manage_digital_menu). */
+/** M12 · Configuración › Menú digital (OWNER, ADMIN — same as can_manage_digital_menu). */
 export default async function DigitalMenuSettingsPage() {
   await connection();
   const session = await getMyRestaurant();

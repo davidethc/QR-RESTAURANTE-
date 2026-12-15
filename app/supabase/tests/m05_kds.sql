@@ -11,12 +11,18 @@ grant usage on sequence _m05_n_seq to public;
 do $$
 declare
   v_r uuid := (select id from public.restaurants where slug = 'monky-qa');
-  v_owner uuid; v_t1 uuid; v_prod public.products%rowtype;
+  v_owner uuid; v_kitchen uuid; v_waiter uuid; v_t1 uuid; v_prod public.products%rowtype;
   v_items jsonb; v_res jsonb; v_o uuid; v_tk1 uuid; v_tk2 uuid; v_before int; v_g jsonb;
 begin
   if v_r is null then raise exception 'No existe monky-qa'; end if;
   select user_id into v_owner from public.restaurant_members
     where restaurant_id = v_r and role = 'OWNER' and status = 'ACTIVE' limit 1;
+  select user_id into v_kitchen from public.restaurant_members
+    where restaurant_id = v_r and role = 'KITCHEN' and status = 'ACTIVE'
+      and not (roles && array['ADMIN', 'WAITER']::text[]) limit 1;
+  select user_id into v_waiter from public.restaurant_members
+    where restaurant_id = v_r and role = 'WAITER' and status = 'ACTIVE'
+      and not (roles && array['ADMIN']::text[]) limit 1;
   select id into v_t1 from public.tables where restaurant_id = v_r and kind = 'TABLE' and status <> 'INACTIVE' order by number limit 1;
   select p.* into v_prod from public.products p where p.restaurant_id = v_r and p.active and p.available
     and (select count(*) from public.product_variants v where v.product_id = p.id) = 1 order by p.id limit 1;
@@ -95,6 +101,26 @@ begin
   end;
   v_res := public.set_kds_settings(v_r, true, 8, 15);
   insert into _m05 (test, ok) values ('set_kds_settings guarda', (v_res ->> 'warn_minutes') = '8' and (v_res ->> 'alert_minutes') = '15');
+
+  -- Cocina solo mira y el mesero solo envía: ninguno marca comandas.
+  if v_kitchen is not null then
+    perform set_config('request.jwt.claims', json_build_object('sub', v_kitchen, 'role', 'authenticated')::text, true);
+    begin
+      perform public.complete_ticket(v_tk2);
+      insert into _m05 (test, ok) values ('cocina no marca comandas', false);
+    exception when others then
+      insert into _m05 (test, ok) values ('cocina no marca comandas', sqlerrm like '%sin permiso%');
+    end;
+  end if;
+  if v_waiter is not null then
+    perform set_config('request.jwt.claims', json_build_object('sub', v_waiter, 'role', 'authenticated')::text, true);
+    begin
+      perform public.complete_ticket(v_tk2);
+      insert into _m05 (test, ok) values ('el mesero no marca comandas', false);
+    exception when others then
+      insert into _m05 (test, ok) values ('el mesero no marca comandas', sqlerrm like '%sin permiso%');
+    end;
+  end if;
 
   perform set_config('request.jwt.claims', json_build_object('sub', gen_random_uuid(), 'role', 'authenticated')::text, true);
   begin

@@ -41,7 +41,6 @@ export default async function StaffPage() {
     <>
       <MemberFormSheet
         restaurantId={session.restaurant.id}
-        registers={registers}
         assignableRoles={MEMBER_ROLES.filter(
           (role) => session.role === "OWNER" || role !== "ADMIN",
         )}

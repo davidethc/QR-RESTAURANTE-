@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import { StaffOrderBuilder } from "./_components/staff-order-builder";
+import { isManager } from "@/lib/permissions";
 import {
   getMyRestaurant,
   getTableForOrder,
@@ -70,6 +71,7 @@ export default async function TakeOrderPage({
         tickets={order?.tickets ?? []}
         reopenSessionId={order?.billRequested ? order.tableSessionId : null}
         initialView={vista === "enviado" ? "sent" : "menu"}
+        canManageTickets={isManager(session)}
       />
     </main>
   );

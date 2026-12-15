@@ -34,10 +34,6 @@ export const ROLE_TONE: Record<UserRole, PosTone> = {
 /** Roles combinables (restaurant_members.roles) que no son el rol principal. */
 export const EXTRA_ROLE_LABEL: Record<string, string> = {
   ADMIN: "Administrador",
-  MEMBERS_ADMIN: "Admin. de miembros",
-  BRANCH_MANAGER: "Gestor de sucursal",
-  MENU_MANAGER: "Gestor de menú",
-  CASHIER: "Cajero",
   WAITER: "Mesero",
   KITCHEN: "Cocinero",
 };

@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronDown, Pencil, Printer, XCircle, Loader2 } from "lucide-react";
+import { Check, ChevronDown, CircleCheck, Pencil, Printer, RotateCcw, XCircle, Loader2 } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -14,6 +14,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { cancelOrderItem, editOrderItem } from "@/lib/actions/orders";
+import { completeTicket, returnTicketToPreparation } from "@/lib/actions/kds";
+import { toneSoft } from "@/components/shared/pos-tone";
 import { notify } from "@/lib/notifications";
 import { cn, formatPrice } from "@/lib/utils";
 import {
@@ -37,18 +39,22 @@ function hour(iso: string) {
 /**
  * Detalle de comandas del pedido: cada una es desplegable y desde ahí se
  * editan sus productos, se cancela un producto con motivo o se imprime.
+ * Solo el administrador imprime y marca "Comanda lista", que la quita de la
+ * pantalla de cocina (cocina solo mira; el mesero solo envía).
  */
 export function TicketsDetail({
   tableLabel,
   tickets,
   details,
   linePromos,
+  canManage = false,
 }: {
   tableLabel: string;
   tickets: TicketView[];
   details: Record<string, StaffProductDetail>;
   /** Net subtotal and promo snapshot per line (M13); empty until read. */
   linePromos?: Map<string, LinePromo>;
+  canManage?: boolean;
 }) {
   const router = useRouter();
   // Collapsed tickets; every ticket starts open, including ones sent later.
@@ -57,6 +63,16 @@ export function TicketsDetail({
   const [cancelling, setCancelling] = useState<TicketItemView | null>(null);
   const [editing, setEditing] = useState<{ ticket: TicketView; item: TicketItemView } | null>(null);
   const [printId, setPrintId] = useState<string | null>(null);
+  const [marking, startMarking] = useTransition();
+
+  function setReady(ticketId: string, ready: boolean) {
+    startMarking(async () => {
+      const r = ready ? await completeTicket(ticketId) : await returnTicketToPreparation(ticketId);
+      if (!r.ok) return notify.error(r.error);
+      notify.success(ready ? "Comanda lista: ya no aparece en cocina" : "La comanda volvió a cocina");
+      router.refresh();
+    });
+  }
 
   useEffect(() => {
     if (!printId) return;
@@ -95,6 +111,15 @@ export function TicketsDetail({
                 <span className="text-body font-semibold">
                   Comanda #{ticket.number} · {hour(ticket.createdAt)} · Por{" "}
                   {ticket.authorName ?? "personal"}
+                </span>
+                <span
+                  className={cn(
+                    "ml-auto inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-caption font-semibold",
+                    ticket.ready ? toneSoft["money-in"] : toneSoft.attention
+                  )}
+                >
+                  {ticket.ready ? <CircleCheck aria-hidden className="size-3.5" /> : null}
+                  {ticket.ready ? "Lista" : "En cocina"}
                 </span>
                 <ChevronDown className={cn("size-4 shrink-0 transition-transform", isOpen && "rotate-180")} />
               </button>
@@ -164,6 +189,26 @@ export function TicketsDetail({
                     })}
                   </ul>
                   <div className="mt-3 flex flex-wrap gap-2">
+                    {canManage && (ticket.ready ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="min-h-11 rounded-control"
+                        disabled={marking}
+                        onClick={() => setReady(ticket.id, false)}
+                      >
+                        <RotateCcw className="size-4" /> Volver a cocina
+                      </Button>
+                    ) : (
+                      <Button
+                        type="button"
+                        className="min-h-11 rounded-control bg-money-in text-money-in-foreground hover:bg-money-in/90"
+                        disabled={marking}
+                        onClick={() => setReady(ticket.id, true)}
+                      >
+                        {marking ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />} Comanda lista
+                      </Button>
+                    ))}
                     <Button
                       type="button"
                       variant={editable ? "default" : "outline"}
@@ -172,14 +217,16 @@ export function TicketsDetail({
                     >
                       <Pencil className="size-4" /> Editar productos
                     </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="min-h-11 rounded-control"
-                      onClick={() => setPrintId(ticket.id)}
-                    >
-                      <Printer className="size-4" /> Imprimir comanda
-                    </Button>
+                    {canManage && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="min-h-11 rounded-control"
+                        onClick={() => setPrintId(ticket.id)}
+                      >
+                        <Printer className="size-4" /> Imprimir comanda
+                      </Button>
+                    )}
                   </div>
                 </div>
               )}

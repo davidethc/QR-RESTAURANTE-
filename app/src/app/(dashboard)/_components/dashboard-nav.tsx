@@ -49,10 +49,6 @@ const ROLE_LABEL: Record<PermissionRole, string> = {
   ADMIN: "Administrador",
   WAITER: "Mesero",
   KITCHEN: "Cocina",
-  CASHIER: "Cajero",
-  MEMBERS_ADMIN: "Administrador de miembros",
-  BRANCH_MANAGER: "Gestor de sucursal",
-  MENU_MANAGER: "Gestor de menú",
 };
 
 type NavLink = { href: string; label: string; icon: LucideIcon };

@@ -32,12 +32,10 @@ describe("member form API boundary", () => {
     expect(password.password).toBe(credentials.password);
     expect(password).not.toHaveProperty("generatePin");
   });
-  it("drops hidden cash registers and only submits them with CASHIER", () => {
+  it("never submits cash registers: there is no cashier role", () => {
     const input = memberFormInput({ ...values, cashRegisterIds: [registerId] }, credentials);
     expect(input).not.toHaveProperty("cashRegisterIds");
-    const cashier = memberFormInput({ ...values, roles: ["WAITER", "CASHIER"], cashRegisterIds: [registerId] }, credentials);
-    expect(cashier.cashRegisterIds).toEqual([registerId]);
-    expect(saveMemberSchema.safeParse(cashier).success).toBe(true);
+    expect(saveMemberSchema.safeParse(input).success).toBe(true);
   });
   it("uses the shared password policy", () => {
     const input = memberFormInput(values, { generatePin: false, password: "short" });

@@ -1,18 +1,22 @@
-/** Permisos de navegación y capacidades de M00 §6. La base conserva su propia autorización. */
-export const ROLE_PERMISSIONS = {
+/**
+ * Permisos de navegación. La base conserva su propia autorización.
+ * Tres roles: el administrador lo hace todo (también la caja), el mesero solo
+ * toma pedidos en las mesas y cocina solo mira las comandas.
+ */
+export type Permission =
+  | "home" | "pos" | "tables" | "kitchen" | "orders.attend" | "cash.manage" | "sales.summary"
+  | "availability.edit" | "digitalMenu.view" | "printing.manage"
+  | "menu.manage" | "members.manage" | "branch.edit"
+  | "sales.view" | "reports.view" | "inventory.manage" | "members.manageAdmins" | "branch.create" | "branch.delete";
+
+export const ROLE_PERMISSIONS: Readonly<Record<"OWNER" | "ADMIN" | "WAITER" | "KITCHEN", readonly (Permission | "*")[]>> = {
   OWNER: ["*"],
   ADMIN: ["*"],
-  MEMBERS_ADMIN: ["home", "members.manage", "printing.manage"],
-  BRANCH_MANAGER: ["home", "branch.edit", "printing.manage"],
-  MENU_MANAGER: ["home", "menu.manage", "availability.edit", "printing.manage"],
-  CASHIER: ["home", "pos", "orders.attend", "cash.manage", "sales.summary", "availability.edit", "digitalMenu.view", "printing.manage"],
-  WAITER: ["home", "tables", "orders.attend", "availability.edit", "digitalMenu.view", "printing.manage"],
-  KITCHEN: ["home", "kitchen", "availability.edit", "printing.manage"],
-} as const;
+  WAITER: ["tables"],
+  KITCHEN: ["kitchen"],
+};
 
 export type PermissionRole = keyof typeof ROLE_PERMISSIONS;
-export type Permission = Exclude<(typeof ROLE_PERMISSIONS)[PermissionRole][number], "*"> |
-  "sales.view" | "reports.view" | "inventory.manage" | "members.manageAdmins" | "branch.create" | "branch.delete";
 export type PermissionSource = string | readonly string[] | {
   role?: string | null;
   roles?: readonly string[] | null;
@@ -61,7 +65,7 @@ export const ROUTE_PERMISSIONS: Readonly<Record<string, Permission>> = {
   "/reports": "reports.view",
   "/inventory": "inventory.manage",
   "/settings": "branch.edit",
-  // M12: same roles as can_manage_digital_menu (OWNER, ADMIN, BRANCH_MANAGER).
+  // M12: same roles as can_manage_digital_menu (OWNER, ADMIN).
   "/settings/menu-digital": "branch.edit",
   // M16: every role prints (spec §6); more specific than /settings.
   "/settings/printing": "printing.manage",
@@ -91,7 +95,6 @@ export function getLandingPath(source: PermissionSource): string {
   if (isManager(source)) return "/today";
   for (const role of roles) {
     if (role === "WAITER") return "/tables";
-    if (role === "CASHIER") return "/orders";
     if (role === "KITCHEN") return "/kitchen";
   }
   return hasPermission(source, "home") ? "/today" : "/login";
@@ -99,10 +102,8 @@ export function getLandingPath(source: PermissionSource): string {
 
 export function getRouteRedirect(source: PermissionSource, path: string): string | null {
   if (canAccessRoute(source, path)) return null;
-  if (!hasPermission(source, "home")) return "/login";
-  const permission = routePermission(path);
-  return permission === "orders.attend" || permission === "tables" || permission === "kitchen"
-    ? getLandingPath(source) : "/today";
+  const landing = getLandingPath(source);
+  return canAccessRoute(source, landing) ? landing : "/login";
 }
 
 export function filterAllowedLinks<T extends { href: string }>(source: PermissionSource, links: readonly T[]): T[] {

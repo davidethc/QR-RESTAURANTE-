@@ -52,22 +52,17 @@ const registerId = "22222222-2222-4222-8222-222222222222";
 const edit = { memberId, fullName: "Ana Pérez", roles: ["WAITER"], active: true, emailLoginEnabled: false };
 
 describe("saveMemberSchema: roles combinables y campos visibles", () => {
-  it("evalúa cajas condicionalmente para las 127 combinaciones de roles", () => {
+  it("acepta todas las combinaciones de roles y nunca guarda cajas asignadas", () => {
+    expect(MEMBER_ROLES).toEqual(["ADMIN", "WAITER", "KITCHEN"]);
     for (let mask = 1; mask < 1 << MEMBER_ROLES.length; mask++) {
       const roles = MEMBER_ROLES.filter((_, index) => mask & (1 << index));
-      const cashier = roles.includes("CASHIER");
-      expect(saveMemberSchema.safeParse({ ...edit, roles }).success).toBe(!cashier);
-      expect(saveMemberSchema.safeParse({ ...edit, roles, cashRegisterIds: [registerId] }).success).toBe(true);
+      expect(saveMemberSchema.parse({ ...edit, roles, cashRegisterIds: [registerId] }).cashRegisterIds).toEqual([]);
     }
   });
-  it("ignora valores de cajas ocultas al desmarcar Cajero", () => {
-    expect(saveMemberSchema.parse({ ...edit, cashRegisterIds: "valor anterior inválido" }).cashRegisterIds).toEqual([]);
-  });
-  it("asocia el error de Cajero a Cajas asignadas y valida sus IDs", () => {
-    const result = saveMemberSchema.safeParse({ ...edit, roles: ["WAITER", "CASHIER"] });
-    expect(result.success).toBe(false);
-    if (!result.success) expect(result.error.issues[0].path).toEqual(["cashRegisterIds"]);
-    expect(saveMemberSchema.safeParse({ ...edit, roles: ["CASHIER"], cashRegisterIds: ["otra"] }).success).toBe(false);
+  it("rechaza los roles retirados", () => {
+    for (const role of ["CASHIER", "MEMBERS_ADMIN", "BRANCH_MANAGER", "MENU_MANAGER"]) {
+      expect(saveMemberSchema.safeParse({ ...edit, roles: [role] }).success).toBe(false);
+    }
   });
   it("al crear el PIN siempre se genera (con correo o sin él) y nunca se acepta uno del cliente", () => {
     for (const emailLoginEnabled of [true, false]) {
@@ -93,11 +88,9 @@ describe("saveMemberSchema: roles combinables y campos visibles", () => {
     expect(saveMemberSchema.parse({ ...edit, emailLoginEnabled: true, email: " Ana@Correo.com " }).email).toBe("ana@correo.com");
     expect(saveMemberSchema.safeParse({ ...edit, emailLoginEnabled: true, email: "ana@correo.com", password: "corta" }).success).toBe(false);
   });
-  it("no asigna OWNER ni SUPER_ADMIN y elimina roles y cajas duplicados", () => {
+  it("no asigna OWNER ni SUPER_ADMIN y elimina roles duplicados", () => {
     for (const role of ["OWNER", "SUPER_ADMIN", "DESCONOCIDO"]) expect(saveMemberSchema.safeParse({ ...edit, roles: [role] }).success).toBe(false);
-    const result = saveMemberSchema.parse({ ...edit, roles: ["CASHIER", "CASHIER"], cashRegisterIds: [registerId, registerId] });
-    expect(result.roles).toEqual(["CASHIER"]);
-    expect(result.cashRegisterIds).toEqual([registerId]);
+    expect(saveMemberSchema.parse({ ...edit, roles: ["WAITER", "WAITER"] }).roles).toEqual(["WAITER"]);
   });
   it("permite cero roles solo inactivo mientras convive el rol legacy", () => {
     expect(saveMemberSchema.safeParse({ ...edit, roles: [], active: false }).success).toBe(true);

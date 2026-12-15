@@ -2,7 +2,6 @@
 
 import { useId, useRef, useState, useTransition, type ReactNode } from "react";
 import {
-  BookOpen,
   Check,
   ChefHat,
   ConciergeBell,
@@ -11,10 +10,7 @@ import {
   KeyRound,
   Power,
   ShieldCheck,
-  Store,
-  UserCog,
   UserRound,
-  Wallet,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -60,7 +56,6 @@ import { useRouter } from "next/navigation";
 import { notify } from "@/lib/notifications";
 import { saveMember } from "@/lib/actions/staff";
 import { MEMBER_ROLES, type MemberRole } from "@/lib/validations/staff";
-import type { CashRegisterOption } from "@/lib/queries/cash";
 import {
   memberFormInput,
   memberFormErrors,
@@ -77,46 +72,22 @@ const roles = [
     "Super administrador",
     "El dueño del negocio (no se asigna manualmente)",
   ],
-  ["ADMIN", "Administrador", "Puede ver y controlar casi todo el negocio"],
-  [
-    "MEMBERS_ADMIN",
-    "Administrador de miembros",
-    "Puede agregar, editar y eliminar miembros, pero no otros administradores",
-  ],
-  [
-    "BRANCH_MANAGER",
-    "Gestor de sucursal",
-    "Puede editar los datos de la sucursal, pero no crear ni eliminar sucursales",
-  ],
-  [
-    "MENU_MANAGER",
-    "Gestor de menú",
-    "Puede agregar, editar y eliminar productos, personalizaciones y promociones",
-  ],
-  [
-    "CASHIER",
-    "Cajero",
-    "Tiene acceso al panel de pedidos y puede cambiar la disponibilidad de productos (requiere caja asignada)",
-  ],
+  ["ADMIN", "Administrador", "Lo controla todo: caja, pedidos, menú, personal y configuración"],
   [
     "WAITER",
     "Mesero",
-    "Tiene acceso al panel de mesas y puede cambiar la disponibilidad de productos",
+    "Solo toma pedidos en las mesas y los envía a cocina",
   ],
   [
     "KITCHEN",
     "Cocinero",
-    "Tiene acceso a las comandas digitales y puede cambiar la disponibilidad de productos",
+    "Solo ve las comandas en la pantalla de cocina",
   ],
 ] as const;
 
 const ROLE_ICONS: Record<(typeof roles)[number][0], LucideIcon> = {
   SUPER_ADMIN: Crown,
   ADMIN: ShieldCheck,
-  MEMBERS_ADMIN: UserCog,
-  BRANCH_MANAGER: Store,
-  MENU_MANAGER: BookOpen,
-  CASHIER: Wallet,
   WAITER: ConciergeBell,
   KITCHEN: ChefHat,
 };
@@ -145,7 +116,6 @@ function SectionTitle({
 
 export type MemberFormSheetProps = {
   restaurantId: string;
-  registers: readonly CashRegisterOption[];
   assignableRoles?: readonly MemberRole[];
   trigger: ReactNode;
   initialMember?: MemberFormInitial;
@@ -394,7 +364,6 @@ export function MemberFormSheet(props: MemberFormSheetProps) {
 
 function MemberForm({
   initialMember,
-  registers,
   assignableRoles = MEMBER_ROLES,
   saving,
   markDirty,
@@ -431,11 +400,7 @@ function MemberForm({
   const [errors, setErrors] = useState<MemberFormErrors>({});
   const [serverError, setServerError] = useState("");
   const editing = !!initialMember;
-  const cashier = member.roles.includes("CASHIER");
   const pinAssigned = generatePin || initialMember?.hasPin === true;
-  const selectedRegisters = registers.filter((register) =>
-    member.cashRegisterIds.includes(register.id),
-  );
   function clearError(field: MemberFormField) {
     setErrors((value) => ({ ...value, [field]: undefined }));
   }
@@ -772,9 +737,6 @@ function MemberForm({
                             roles: checked
                               ? [...member.roles, role]
                               : member.roles.filter((value) => value !== role),
-                            ...(role === "CASHIER" && !checked
-                              ? { cashRegisterIds: [] }
-                              : {}),
                           })
                         }
                       />
@@ -788,45 +750,6 @@ function MemberForm({
                 )}
                 {fieldError("roles")}
               </fieldset>
-              {cashier && (
-                <fieldset
-                  tabIndex={-1}
-                  aria-invalid={!!errors.cashRegisterIds}
-                  aria-describedby={errorId("cashRegisterIds")}
-                  className="rounded-card border border-border bg-card p-4 sm:p-5 outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <legend className="sr-only">Cajas asignadas</legend>
-                  <SectionTitle icon={Wallet}>Cajas asignadas</SectionTitle>
-                  <p className="my-3 text-body-sm text-muted-foreground">
-                    Selecciona al menos una caja activa del local.
-                  </p>
-                  {!registers.length && (
-                    <p className="rounded-control border border-attention-border bg-attention-soft p-3 text-body-sm text-attention-soft-foreground">
-                      No hay cajas activas disponibles. Solicita una caja al
-                      administrador o retira el rol Cajero.
-                    </p>
-                  )}
-                  {registers.map((register) => (
-                    <Choice
-                      key={register.id}
-                      id={`${id}-register-${register.id}`}
-                      title={register.name}
-                      icon={Wallet}
-                      checked={member.cashRegisterIds.includes(register.id)}
-                      onChange={(checked) =>
-                        update({
-                          cashRegisterIds: checked
-                            ? [...member.cashRegisterIds, register.id]
-                            : member.cashRegisterIds.filter(
-                                (value) => value !== register.id,
-                              ),
-                        })
-                      }
-                    />
-                  ))}
-                  {fieldError("cashRegisterIds")}
-                </fieldset>
-              )}
               <Field className="rounded-card border border-border bg-card p-4 sm:p-5" data-invalid={!!errors.active}>
                 <Choice
                   id={`${id}-active`}
@@ -884,17 +807,6 @@ function MemberForm({
                   {member.active ? "Activo" : "Inactivo"}
                 </Badge>
               </div>
-              {cashier && (
-                <>
-                  <div className="my-5 border-t" />
-                  <h4 className="font-medium">Cajas</h4>
-                  <p className="mt-2 break-words text-body-sm text-muted-foreground">
-                    {selectedRegisters
-                      .map((register) => register.name)
-                      .join(", ") || "Sin cajas asignadas"}
-                  </p>
-                </>
-              )}
               <div className="my-5 border-t" />
               <h4 className="font-medium">Acceso</h4>
               <p className="mt-2 text-body-sm text-muted-foreground">
