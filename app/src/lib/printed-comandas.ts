@@ -12,6 +12,7 @@
 
 const PRINTED_KEY = "monky:comandas-impresas";
 const AUTO_KEY = "monky:comandas-auto";
+const CLAIMED_KEY = "monky:comandas-avisadas";
 /** Una comanda impresa se olvida a las 36 h: para entonces ya salió de cocina. */
 const TTL_MS = 36 * 60 * 60 * 1000;
 
@@ -24,9 +25,9 @@ const SERVER_SNAPSHOT: PrintedComandas = { printed: new Set(), auto: false };
 let snapshot: PrintedComandas | null = null;
 const listeners = new Set<() => void>();
 
-function readPrinted(): Record<string, number> {
+function readPrinted(key = PRINTED_KEY): Record<string, number> {
   try {
-    const raw = window.localStorage.getItem(PRINTED_KEY);
+    const raw = window.localStorage.getItem(key);
     const parsed = raw ? (JSON.parse(raw) as unknown) : {};
     if (!parsed || typeof parsed !== "object") return {};
     const now = Date.now();
@@ -84,6 +85,23 @@ export const printedComandas = {
       // Lleno o bloqueado: la comanda ya salió igual.
     }
     emit();
+  },
+  /**
+   * Reserva el aviso de una comanda para esta pestaña. Lee localStorage en
+   * el momento (no la copia en memoria): con el candado de `navigator.locks`
+   * alrededor, la segunda pestaña ya ve la reserva de la primera y no avisa
+   * ni imprime otra vez.
+   */
+  claim(ticketId: string): boolean {
+    try {
+      const all = readPrinted(CLAIMED_KEY);
+      if (all[ticketId]) return false;
+      all[ticketId] = Date.now();
+      window.localStorage.setItem(CLAIMED_KEY, JSON.stringify(all));
+    } catch {
+      // Sin localStorage: avisa igual (mejor dos avisos que ninguno).
+    }
+    return true;
   },
   setAuto(on: boolean) {
     try {

@@ -37,8 +37,6 @@ export function useComandaPrinter(): ComandaPrinterValue | null {
   return useContext(ComandaPrinterContext);
 }
 
-/** Varias pestañas del panel abiertas: solo la primera avisa o imprime. */
-const CLAIM_CHANNEL = "monky-comandas";
 const NOTICE_MS = 30_000;
 const BACKGROUND_TAB_DELAY_MS = 600;
 const FALLBACK_SETTINGS = { fontSize: "normal" as PrintFontSize, timeZone: "America/Guayaquil" };
@@ -119,8 +117,6 @@ export function ComandaPrinter({
 
   // ── Comandas nuevas ────────────────────────────────────────────────
   const seen = useRef<Set<string> | null>(null);
-  const bus = useRef<BroadcastChannel | null>(null);
-  const claimed = useRef<Set<string>>(new Set());
   const autoRef = useRef(store.auto);
   const printedRef = useRef(store.printed);
   useEffect(() => {
@@ -128,23 +124,10 @@ export function ComandaPrinter({
     printedRef.current = store.printed;
   });
 
-  useEffect(() => {
-    if (!enabled || typeof BroadcastChannel === "undefined") return;
-    const channel = new BroadcastChannel(CLAIM_CHANNEL);
-    channel.onmessage = (e: MessageEvent<string>) => void claimed.current.add(e.data);
-    bus.current = channel;
-    return () => {
-      channel.close();
-      bus.current = null;
-    };
-  }, [enabled]);
-
   /** Avisa de la comanda (y la imprime si este equipo imprime al llegar). */
   const act = useCallback(
     (ticket: KitchenTicket) => {
-      if (claimed.current.has(ticket.ticket_id) || printedRef.current.has(ticket.ticket_id)) return;
-      claimed.current.add(ticket.ticket_id);
-      bus.current?.postMessage(ticket.ticket_id);
+      if (printedRef.current.has(ticket.ticket_id) || !printedComandas.claim(ticket.ticket_id)) return;
       playAlertSound();
       const place = serviceLabel(ticket);
       const items = ticket.lines.reduce((n, l) => n + l.quantity, 0);
@@ -165,10 +148,15 @@ export function ComandaPrinter({
 
   const announce = useCallback(
     (ticket: KitchenTicket) => {
-      // Con varias pestañas abiertas, gana la que se está mirando: las de
-      // fondo esperan un poco y solo actúan si nadie más lo hizo.
-      if (document.visibilityState === "visible") act(ticket);
-      else window.setTimeout(() => act(ticket), BACKGROUND_TAB_DELAY_MS);
+      // Varias pestañas del panel abiertas: un candado por comanda hace que
+      // solo una avise o imprima. Gana la que se está mirando: las de fondo
+      // esperan un poco antes de pedir el candado.
+      const run = () =>
+        navigator.locks
+          ? void navigator.locks.request(`monky-comanda-${ticket.ticket_id}`, async () => act(ticket))
+          : act(ticket);
+      if (document.visibilityState === "visible") run();
+      else window.setTimeout(run, BACKGROUND_TAB_DELAY_MS);
     },
     [act]
   );
