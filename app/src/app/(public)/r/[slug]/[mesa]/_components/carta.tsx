@@ -61,6 +61,16 @@ export function useCartaCategory(categoryIds: readonly string[]) {
   const pageRef = useRef<HTMLDivElement | null>(null);
   const prevOpen = useRef<string | null>(null);
 
+  // The carta restores its own scroll on "back"; the browser restoring a
+  // position of its own on top of it landed the customer somewhere else.
+  useEffect(() => {
+    const previous = window.history.scrollRestoration;
+    window.history.scrollRestoration = "manual";
+    return () => {
+      window.history.scrollRestoration = previous;
+    };
+  }, []);
+
   const open = useCallback(
     (id: string) => {
       if (openId === null) {
@@ -149,8 +159,10 @@ function fromPrice(products: readonly PublicProduct[]) {
   return prices.length > 0 ? Math.min(...prices) : null;
 }
 
-function countLabel(n: number) {
-  return `${n} ${n === 1 ? "plato" : "platos"}`;
+function countLabel(n: number, categoryName: string) {
+  const { tone } = categoryLook(categoryName);
+  const drinks = tone === "fresco" || tone === "bar";
+  return `${n} ${drinks ? (n === 1 ? "bebida" : "bebidas") : n === 1 ? "plato" : "platos"}`;
 }
 
 /**
@@ -203,7 +215,7 @@ export function CategoryGrid({
                     name={category.name}
                     className={cn(
                       "absolute -z-10 text-[var(--tone-ink)] transition-transform duration-300 ease-out group-hover:-rotate-6",
-                      wide ? "-bottom-6 right-2 size-40" : "-bottom-4 -right-4 size-28"
+                      wide ? "-bottom-6 right-2 size-40" : "-bottom-2.5 -right-2.5 size-[5.5rem] md:size-28"
                     )}
                   />
                   <span
@@ -220,7 +232,7 @@ export function CategoryGrid({
                     </span>
                   )}
                   <span className="mt-2 text-meta font-semibold tabular-nums text-[var(--tone-ink)]">
-                    {countLabel(category.products.length)}
+                    {countLabel(category.products.length, category.name)}
                     {soldOut ? " · agotado hoy" : from !== null && <> · desde {formatPrice(from)}</>}
                   </span>
                 </button>
@@ -259,14 +271,16 @@ export function CategoryPage({
   const { tone } = categoryLook(category.name);
   const stripRef = useRef<HTMLElement | null>(null);
 
-  // Keep the current chip in view when arriving or switching.
+  // Keep the current chip in view when arriving or switching. Only the
+  // strip scrolls: scrollIntoView would also nudge the page sideways.
   useEffect(() => {
-    const chip = stripRef.current?.querySelector<HTMLElement>("[aria-current='page']");
-    chip?.scrollIntoView({ block: "nearest", inline: "center", behavior: "instant" });
+    const strip = stripRef.current;
+    const chip = strip?.querySelector<HTMLElement>("[aria-current='page']");
+    if (strip && chip) strip.scrollLeft = chip.offsetLeft - (strip.clientWidth - chip.offsetWidth) / 2;
   }, [category.id]);
 
   return (
-    <div ref={pageRef} className="flex flex-col">
+    <div ref={pageRef} className="flex flex-col overflow-x-clip">
       <div className="sticky top-0 z-10 border-b border-border/70 bg-background/95 backdrop-blur-md">
         <div className="mx-auto flex w-full max-w-3xl items-center gap-2 py-2.5 pl-4">
           <button
@@ -326,7 +340,7 @@ export function CategoryPage({
             <p className="mt-2 max-w-[68%] text-body-sm leading-snug text-foreground/80">{category.description}</p>
           )}
           <p className="mt-3 text-meta font-semibold tabular-nums text-[var(--tone-ink)]">
-            {countLabel(category.products.length)}
+            {countLabel(category.products.length, category.name)}
           </p>
         </header>
 

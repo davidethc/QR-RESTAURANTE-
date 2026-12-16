@@ -126,11 +126,14 @@ export function DishMark({
   category,
   className,
   muted = false,
+  size = "md",
 }: {
   name: string;
   category: string;
   className?: string;
   muted?: boolean;
+  /** sm: the waiter's tiles, where the name is what matters. */
+  size?: "sm" | "md";
 }) {
   const { main, badge } = dishIcons(name, category);
   const { tone } = categoryLook(category);
@@ -139,15 +142,21 @@ export function DishMark({
       aria-hidden
       className={cn(
         `carta-tone-${tone}`,
-        "relative flex size-14 shrink-0 items-center justify-center rounded-2xl bg-[var(--tone-bg)] text-[var(--tone-ink)]",
+        "relative flex shrink-0 items-center justify-center bg-[var(--tone-bg)] text-[var(--tone-ink)]",
+        size === "md" ? "size-14 rounded-2xl" : "size-10 rounded-xl",
         muted && "opacity-55 grayscale",
         className
       )}
     >
-      <Glyph icon={main} className="size-8" />
+      <Glyph icon={main} className={size === "md" ? "size-8" : "size-6"} />
       {badge && (
-        <span className="absolute -bottom-1.5 -right-1.5 flex size-7 items-center justify-center rounded-full bg-card text-[var(--tone-ink)] shadow-[0_2px_6px_-1px_rgb(60_40_20/0.25)]">
-          <Glyph icon={badge} className="size-[18px]" />
+        <span
+          className={cn(
+            "absolute flex items-center justify-center rounded-full bg-card text-[var(--tone-ink)] shadow-[0_2px_6px_-1px_rgb(60_40_20/0.25)]",
+            size === "md" ? "-bottom-1.5 -right-1.5 size-7" : "-bottom-1 -right-1 size-5"
+          )}
+        >
+          <Glyph icon={badge} className={size === "md" ? "size-[18px]" : "size-3.5"} />
         </span>
       )}
     </span>
