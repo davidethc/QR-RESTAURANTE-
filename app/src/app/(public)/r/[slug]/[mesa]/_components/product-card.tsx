@@ -18,7 +18,8 @@ export interface ProductPromo {
  *   page never shifts while photos load. In a section that has photos, a
  *   dish without one gets the category emoji on a soft tile instead of a
  *   broken-looking gray frame; a section with no photos stays text rows.
- * - Name, two lines of description, then the price in the price color.
+ * - Name, up to three lines of description (a printed menu's sentence fits),
+ *   then the price in the price color.
  *   A promo shows the list price struck through and its label.
  * - Sold out is an explicit chip and the row is disabled.
  * - The "+" is a 48px target and the only filled control in the row.
@@ -91,7 +92,7 @@ function ProductCardBase({
         </h3>
 
         {product.description && (
-          <span className="mt-1 line-clamp-2 text-meta leading-relaxed text-muted-foreground">
+          <span className="mt-1 line-clamp-3 text-meta leading-relaxed text-muted-foreground">
             {product.description}
           </span>
         )}
