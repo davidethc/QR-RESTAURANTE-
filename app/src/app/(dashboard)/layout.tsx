@@ -1,5 +1,4 @@
 import { connection } from "next/server";
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getMyRestaurant } from "@/lib/queries/staff";
 import {
@@ -11,7 +10,6 @@ import { DashboardLoadError } from "./_components/dashboard-load-error";
 import { DashboardNav } from "./_components/dashboard-nav";
 import { DashboardNotifier } from "@/components/shared/dashboard-notifier";
 import { StaffLiveProvider } from "./_components/staff-live-provider";
-import { PANEL_PATH_HEADER, resolvePanelRedirect } from "./_components/route-guard";
 import { ChargeSheetProvider } from "./cash/_components/charge-sheet-host";
 
 // Fuera del alcance de esta optimización: solo la ruta del comensal
@@ -55,16 +53,11 @@ export default async function DashboardLayout({
   if (failure === "no-restaurant") redirect("/login?motivo=sin-restaurante");
   if (!session) return <DashboardLoadError />;
 
-  // Permiso por ruta: el proxy ya no lee al miembro (era la misma lectura
-  // que esta, dos veces por navegación); le pasa la ruta pedida y la regla
-  // se aplica aquí, con la sesión que ya se cargó. Las páginas siguen
-  // llamando a `requireRouteAccess` porque este layout NO se vuelve a
-  // renderizar en las navegaciones del lado del cliente.
-  const requested = (await headers()).get(PANEL_PATH_HEADER);
-  if (requested) {
-    const destination = resolvePanelRedirect(session, requested);
-    if (destination) redirect(destination);
-  }
+  // El permiso por ruta lo aplica cada página (`requireRouteAccess` o su
+  // propio chequeo), nunca este layout: un `redirect()` aquí hacia otra
+  // pantalla del panel se queda guardado en el layout que el navegador
+  // reutiliza, y cada navegación lo vuelve a lanzar (bucle de peticiones
+  // _rsc con la pantalla en blanco). Toda página nueva debe protegerse sola.
 
   return (
     // Una sola familia tipográfica en el panel (Figtree, la de `--font-sans`):

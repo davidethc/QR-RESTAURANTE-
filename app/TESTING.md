@@ -2524,3 +2524,25 @@ Ronda en navegador (Playwright, Chromium) sobre `integracion/s3` (build de produ
 ### Datos de prueba
 - Eliminados con la app: productos "QA Hamburguesa" (x2) y personalización "QA Extras".
 - Quedan (no se pueden cancelar con la app): cuentas #42 ($4,50) y #43 ($1,25) en efectivo, movimientos +$2 / −$1, el corte #4 (omitió folio #25) y la caja abierta nueva (fondo $20); pedidos QR #170 y #171 (rechazado). Mesa 2 conserva una sesión de cliente "Ana QA" y las mesas 1 y 3 siguen con las cuentas de $1,25 de antes.
+
+## 2026-12-16 — Bucle de navegación tras el login (panel en blanco)
+
+**Síntoma (producción, los tres roles):** después de iniciar sesión el panel quedaba en blanco y el navegador pedía `/today?_rsc=…` (o `/tables`, `/kitchen`) sin parar: 35–50 peticiones cada 8–10 s. Medido con Playwright en Chrome 159 y WebKit, con las cuentas QA de `monky-qa` en `qr-restaurante-d3b9.vercel.app` y con una copia local. La versión anterior a #93 (4d0bcd2) fallaba igual. Apagar `partialPrefetching` no cambiaba nada.
+
+**Causa:** desde c5fab84 (2026-10-22) el layout `(dashboard)` hacía `redirect()` por rol, y `/today?entrada` es la entrada tras el login. Ese redirect quedaba guardado en el layout que el router del navegador reutiliza. Cada navegación hacia otra pantalla del panel volvía a pedir solo la página y renderizaba el layout guardado, que lanzaba otra vez el redirect. El resultado era un bucle sin fin: cada navegación terminaba "bien" y disparaba la siguiente.
+
+**Arreglo (rama `fix/bucle-redireccion-panel`):**
+- Se quitó el redirect por rol del layout, junto con `route-guard.ts` y la cabecera `x-monky-path` del proxy.
+- El permiso lo sigue aplicando cada página, con `requireRouteAccess` o su propio chequeo; todas las páginas del panel lo tienen. `/today?entrada=1` ya manda al mesero a `/tables` y a cocina a `/kitchen` por el `requireRouteAccess` de `/today`.
+
+**Verificado (build local, base de Raíces):**
+
+| Prueba | Resultado |
+|---|---|
+| Login admin | `/today` con contenido |
+| Login mesero | Termina en `/tables` |
+| Login cocina | Termina en `/kitchen` |
+| Peticiones `_rsc` tras el login | Solo prefetch de enlaces; 0 en los 10 s siguientes |
+| Mesero carga `/cash`, `/today`, `/sales`, `/kitchen` | Va a `/tables` |
+| Cocina carga `/tables`, `/cash` | Va a `/kitchen` |
+| Admin navega con el menú (`/tables`, `/cash`, `/kitchen`, `/menu`, `/today`) | Cada pantalla renderiza y queda en 0 peticiones |
