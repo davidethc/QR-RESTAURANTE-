@@ -336,6 +336,35 @@
     }
 }
 /*
+  Customer menu: color families of the categories (lib/dish-icons.ts).
+  Each tone is a soft ground for its tiles and rows and a deep ink for
+  its icons and small text. Hues come from the food itself: ember, earth,
+  garden, sea, citrus, wine, berry, honey, maize. Ink on ground stays
+  above 4.5:1.
+*/
+.carta-tone-brasa { --tone-bg: oklch(0.935 0.045 48); --tone-ink: oklch(0.49 0.16 38); }
+.carta-tone-tierra { --tone-bg: oklch(0.93 0.032 70); --tone-ink: oklch(0.45 0.09 58); }
+.carta-tone-huerta { --tone-bg: oklch(0.935 0.045 135); --tone-ink: oklch(0.44 0.12 142); }
+.carta-tone-mar { --tone-bg: oklch(0.935 0.035 225); --tone-ink: oklch(0.45 0.12 238); }
+.carta-tone-fresco { --tone-bg: oklch(0.945 0.065 108); --tone-ink: oklch(0.46 0.12 125); }
+.carta-tone-bar { --tone-bg: oklch(0.93 0.035 12); --tone-ink: oklch(0.44 0.15 15); }
+.carta-tone-dulce { --tone-bg: oklch(0.94 0.035 350); --tone-ink: oklch(0.48 0.16 355); }
+.carta-tone-kids { --tone-bg: oklch(0.945 0.06 88); --tone-ink: oklch(0.48 0.12 62); }
+.carta-tone-maiz { --tone-bg: oklch(0.945 0.05 95); --tone-ink: oklch(0.46 0.1 82); }
+
+/* Opening a category: the page slides in from the side it came from. */
+.carta-enter {
+  animation: carta-enter 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes carta-enter {
+  from { opacity: 0.35; transform: translateX(18px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .carta-enter { animation: none; }
+}
+
+/*
   Customer menu title (the restaurant's name) writes itself in once on load. A clip
   sweeps left to right (the first letter is already painted, so the title
   never waits on the animation to count as content), then the honey

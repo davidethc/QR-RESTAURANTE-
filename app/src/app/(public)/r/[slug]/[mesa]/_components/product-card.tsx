@@ -1,7 +1,7 @@
 import { memo } from "react";
 import Image from "next/image";
 import { Ban, Plus, ShoppingBag, Tag } from "lucide-react";
-import { getCategoryIcon } from "@/lib/category-icons";
+import { CategoryGlyph, DishMark } from "@/components/menu/dish-icon";
 import { formatPrice, cn } from "@/lib/utils";
 import type { PublicProduct } from "@/types/menu";
 
@@ -14,10 +14,9 @@ export interface ProductPromo {
 /**
  * One dish of the menu, as a full-width row.
  *
- * - The photo box is always the same 96px square, so rows line up and the
- *   page never shifts while photos load. In a section that has photos, a
- *   dish without one gets the category emoji on a soft tile instead of a
- *   broken-looking gray frame; a section with no photos stays text rows.
+ * - A dish with a photo shows it in a 96px square. Without one, it shows
+ *   its own drawn icon on its category's tone (lib/dish-icons.ts): a cuy
+ *   is a fire, a ceviche a shrimp, a limonada a citrus slice.
  * - Name, up to three lines of description (a printed menu's sentence fits),
  *   then the price in the price color.
  *   A promo shows the list price struck through and its label.
@@ -27,7 +26,7 @@ export interface ProductPromo {
 function ProductCardBase({
   product,
   categoryName,
-  placeholderIcon,
+  iconCategory,
   promo,
   onSelect,
   quantityInCart = 0,
@@ -35,17 +34,15 @@ function ProductCardBase({
   product: PublicProduct;
   /** Only in search results: outside its category, "Café con leche" needs context. */
   categoryName?: string;
-  /** Emoji for the photo box when the dish has no photo. Without it, a dish
-   *  with no photo renders as a text row (a menu with no photos at all
-   *  should not repeat the same emoji on every row). */
-  placeholderIcon?: string;
+  /** Category the icon and its tone come from. */
+  iconCategory: string;
   promo?: ProductPromo;
   onSelect?: (product: PublicProduct) => void;
   quantityInCart?: number;
 }) {
   const soldOut = !product.available;
   const promoPrice = !soldOut && promo?.price != null && promo.price < product.price ? promo.price : null;
-  const showBox = Boolean(product.image_url || placeholderIcon);
+  const photo = Boolean(product.image_url);
 
   return (
     <button
@@ -57,31 +54,21 @@ function ProductCardBase({
         soldOut ? "cursor-not-allowed" : "cursor-pointer hover:bg-secondary/50 active:bg-secondary"
       )}
     >
-      {showBox && (
+      {photo ? (
         <span className="relative size-24 shrink-0 overflow-hidden rounded-2xl bg-secondary">
-          {product.image_url ? (
-            <Image
-              src={product.image_url}
-              alt=""
-              fill
-              sizes="96px"
-              className={cn("object-cover", soldOut && "opacity-60 grayscale")}
-            />
-          ) : (
-            <span
-              aria-hidden
-              className={cn(
-                "emoji-tile flex size-full items-center justify-center text-[2.5rem] leading-none",
-                soldOut && "opacity-60 grayscale"
-              )}
-            >
-              <span className="emoji-3d">{placeholderIcon}</span>
-            </span>
-          )}
+          <Image
+            src={product.image_url!}
+            alt=""
+            fill
+            sizes="96px"
+            className={cn("object-cover", soldOut && "opacity-60 grayscale")}
+          />
         </span>
+      ) : (
+        <DishMark name={product.name} category={iconCategory} muted={soldOut} className="mt-0.5" />
       )}
 
-      <span className={cn("flex min-w-0 flex-1 flex-col", showBox && "min-h-24")}>
+      <span className={cn("flex min-w-0 flex-1 flex-col", photo && "min-h-24")}>
         <h3
           className={cn(
             "font-display line-clamp-2 text-body-lg font-bold leading-snug text-balance",
@@ -135,7 +122,7 @@ function ProductCardBase({
           )}
           {categoryName && (
             <span className="inline-flex h-6 items-center gap-1 rounded-full border border-border bg-secondary px-2 text-caption font-medium text-muted-foreground">
-              <span aria-hidden>{getCategoryIcon(categoryName)}</span>
+              <CategoryGlyph name={categoryName} className="size-3.5" />
               {categoryName}
             </span>
           )}

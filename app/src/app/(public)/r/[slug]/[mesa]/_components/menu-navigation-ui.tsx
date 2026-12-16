@@ -1,181 +1,12 @@
 "use client";
 
-import type { CSSProperties, ReactNode } from "react";
-import { ArrowUp, Search, SearchX, X } from "lucide-react";
-import { Input } from "@/components/ui/input";
+import { SearchX } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { getCategoryIcon } from "@/lib/category-icons";
-import { cn } from "@/lib/utils";
-import { CategorySection } from "./category-section";
 import { ProductCard, type ProductPromo } from "./product-card";
-import type { MenuNavigation } from "./use-menu-navigation";
 import type { MenuSearchResult } from "./use-menu-search";
-import type { PublicCategory, PublicProduct } from "@/types/menu";
+import type { PublicProduct } from "@/types/menu";
 
-/**
- * Pieces of the customer menu shared by the QR menu (`/r`) and the digital
- * menu (`/pedir`), so both behave and look the same and the chips/accordion
- * logic lives in one place (`useMenuNavigation`).
- */
-
-const pressable =
-  "touch-manipulation [-webkit-tap-highlight-color:transparent] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
-
-/** Root wrapper: publishes the sticky bar height for the sticky section headers. */
-export function MenuNavRoot({ nav, className, children }: { nav: MenuNavigation; className?: string; children: ReactNode }) {
-  return (
-    <div className={className} style={{ "--menu-bar-h": `${nav.barHeight}px` } as CSSProperties}>
-      {children}
-    </div>
-  );
-}
-
-/**
- * Sticky search + category chips.
- *
- * The chips have no color transition and no tap highlight: inside a
- * `backdrop-filter` bar during a smooth scroll, iOS Safari repaints the
- * whole layer each frame and an animated color there flickered. The active
- * chip changes instantly, and softly: a light tint with primary text and a
- * thin ring, so the section on screen reads at a glance without a block of
- * solid color following the scroll.
- *
- * The search keeps its full height while scrolling: a compact state would
- * resize the sticky bar mid-scroll and move every sticky header with it.
- */
-export function MenuToolbar({
-  nav,
-  categories,
-  query,
-  onQueryChange,
-  placeholder,
-  searchLabel,
-}: {
-  nav: MenuNavigation;
-  categories: PublicCategory[];
-  query: string;
-  onQueryChange: (q: string) => void;
-  placeholder: string;
-  searchLabel: string;
-}) {
-  const { state, goTo, attachBar, attachChipStrip, attachChip } = nav;
-  const searching = query.trim().length > 0;
-
-  return (
-    <div ref={attachBar} className="sticky top-0 z-10 border-b border-border bg-background">
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-2.5 px-4 pb-2.5 pt-3">
-        <div className="relative">
-          <Search
-            aria-hidden
-            className="pointer-events-none absolute left-4 top-1/2 size-[18px] -translate-y-1/2 text-primary"
-          />
-          <Input
-            enterKeyHint="search"
-            value={query}
-            onChange={(e) => onQueryChange(e.target.value)}
-            placeholder={placeholder}
-            aria-label={searchLabel}
-            className="neu-inset h-12 rounded-xl border-border bg-card pl-11 pr-11 text-body-lg placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/30"
-          />
-          {query && (
-            <button
-              type="button"
-              onClick={() => onQueryChange("")}
-              aria-label="Borrar búsqueda"
-              className={cn(
-                "absolute right-1 top-1/2 flex size-10 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary",
-                pressable
-              )}
-            >
-              <X aria-hidden className="size-4" strokeWidth={2.5} />
-            </button>
-          )}
-        </div>
-
-        {!searching && categories.length > 1 && (
-          <div className="-mx-4 flex items-center gap-2">
-            <nav
-              ref={attachChipStrip}
-              aria-label="Categorías"
-              className="no-scrollbar flex min-w-0 flex-1 gap-2 overflow-x-auto scroll-px-4 px-4"
-            >
-              {categories.map((category) => {
-                const isActive = state.active === category.id;
-                return (
-                  <button
-                    key={category.id}
-                    ref={attachChip}
-                    data-chip-id={category.id}
-                    type="button"
-                    onClick={() => goTo(category.id)}
-                    aria-current={isActive ? "true" : undefined}
-                    className={cn(
-                      "flex h-11 shrink-0 items-center gap-2 rounded-full border pl-3 pr-2 text-body-sm font-semibold",
-                      pressable,
-                      isActive
-                        ? "border-primary/35 bg-primary-soft text-primary-soft-foreground ring-1 ring-primary/20"
-                        : "border-border bg-card text-foreground hover:border-primary/40 active:bg-secondary"
-                    )}
-                  >
-                    <span aria-hidden className="text-body-lg leading-none">
-                      {getCategoryIcon(category.name)}
-                    </span>
-                    {category.name}
-                    <span
-                      className={cn(
-                        "flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-caption font-semibold tabular-nums",
-                        isActive ? "bg-primary/15 text-primary-soft-foreground" : "bg-secondary text-muted-foreground"
-                      )}
-                    >
-                      {category.products.length}
-                    </span>
-                  </button>
-                );
-              })}
-            </nav>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-/** Every category as a section with all its dishes listed. */
-export function MenuSectionList({
-  nav,
-  title,
-  categories,
-  onSelectProduct,
-  cartQuantities,
-  promos,
-}: {
-  nav: MenuNavigation;
-  title: string;
-  categories: PublicCategory[];
-  onSelectProduct: (product: PublicProduct) => void;
-  cartQuantities: Record<string, number>;
-  promos?: Record<string, ProductPromo>;
-}) {
-  return (
-    <section aria-labelledby="menu-list-title" className="flex flex-col gap-8 px-4">
-      <h2 id="menu-list-title" className="sr-only">
-        {title}
-      </h2>
-      {categories.map((category) => (
-        <CategorySection
-          key={category.id}
-          category={category}
-          sectionRef={nav.attachSection}
-          onSelectProduct={onSelectProduct}
-          cartQuantities={cartQuantities}
-          promos={promos}
-        />
-      ))}
-    </section>
-  );
-}
-
-/** Search results, or the empty state with a way back to the menu. */
+/** Search results of the customer menu (shared by `/r` and `/pedir`), or the empty state with a way back. */
 export function MenuSearchResults({
   query,
   results,
@@ -217,12 +48,13 @@ export function MenuSearchResults({
       <h2 className="text-body-sm font-semibold text-muted-foreground" aria-live="polite">
         {results.length} {results.length === 1 ? "resultado" : "resultados"}
       </h2>
-      <div className="flex flex-col divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
+      <div className="flex flex-col divide-y divide-border overflow-hidden rounded-[20px] border border-border bg-card">
         {results.map((product) => (
           <ProductCard
             key={product.id}
             product={product}
             categoryName={product.categoryName}
+            iconCategory={product.categoryName}
             promo={promos?.[product.id]}
             onSelect={onSelectProduct}
             quantityInCart={cartQuantities[product.id] ?? 0}
@@ -230,29 +62,5 @@ export function MenuSearchResults({
         ))}
       </div>
     </section>
-  );
-}
-
-/**
- * "Volver arriba": one small round button right above the fixed action bar,
- * shown only after scrolling, so it never hides the dishes or the chips.
- * The chips at the top jump to any category.
- */
-export function BackToTopButton({ nav }: { nav: MenuNavigation }) {
-  return (
-    <button
-      type="button"
-      onClick={nav.scrollToTop}
-      aria-label="Volver arriba"
-      tabIndex={nav.showTop ? 0 : -1}
-      aria-hidden={!nav.showTop}
-      className={cn(
-        "absolute bottom-full right-4 mb-3 flex size-12 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-md transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-opacity",
-        pressable,
-        nav.showTop ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-2 opacity-0"
-      )}
-    >
-      <ArrowUp aria-hidden className="size-5" strokeWidth={2.5} />
-    </button>
   );
 }

@@ -24,8 +24,10 @@ test.describe("Menú digital público", () => {
       return;
     }
 
-    // A dish row (inside a category section), not a combo: its sheet has "Agregar".
-    await page.locator("section[data-section-id] button:not([disabled])").first().click();
+    // Open the first category, then its first dish (not a combo): its sheet has "Agregar".
+    await page.getByRole("navigation", { name: "Categorías" }).getByRole("button").first().click();
+    await page.getByRole("navigation", { name: "Otras categorías" }).waitFor();
+    await page.locator("main ul li button:not([disabled])").first().click();
     await page.getByRole("button", { name: /agregar/i }).first().click();
     await expect(page.getByRole("button", { name: /Ver pedido con \d+ producto/ })).toBeVisible();
   });
