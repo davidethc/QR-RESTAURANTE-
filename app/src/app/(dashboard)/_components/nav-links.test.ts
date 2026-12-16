@@ -3,9 +3,9 @@ import { filterAllowedLinks } from "@/lib/permissions";
 import { ALL_LINKS, NAV_GROUPS, currentNavLink, isNavLinkActive } from "./nav-links";
 
 describe("menú del panel", () => {
-  it("el administrador ve 10 opciones y Caja va primero", () => {
+  it("el administrador ve 11 opciones y Caja va primero", () => {
     expect(filterAllowedLinks("ADMIN", ALL_LINKS).map((l) => l.label)).toEqual([
-      "Caja", "Mesas", "Cocina", "Pedidos", "Disponibilidad", "Hoy", "Ventas", "Carta", "Personal", "Configuración",
+      "Caja", "Mesas", "Cocina", "Pedidos", "Disponibilidad", "Hoy", "Ventas", "Clientes", "Carta", "Personal", "Configuración",
     ]);
   });
 

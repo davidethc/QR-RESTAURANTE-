@@ -37,6 +37,7 @@ import { formatPrice } from "@/lib/utils";
 import { AttentionRow, QuickAction, TodaySection } from "./_components/today-blocks";
 import { TodayNewOrder } from "./_components/today-new-order";
 import { HomeDashboardCards, SoldOutCard } from "./_components/home-dashboard";
+import { listCustomers } from "@/lib/queries/customers";
 import { TodayRangeFilter } from "./_components/today-range-filter";
 
 // Ver la nota en (dashboard)/layout.tsx.
@@ -78,9 +79,16 @@ export default async function TodayPage({
     ? parseDashboardRange(params, tzSettings.timezone, tzSettings.business_day_cutoff)
     : null;
   // A failing dashboard must not take the operational part of Hoy down with it.
-  const dashboard = dashboardRange
-    ? await getHomeDashboard(restaurantId, dashboardRange.range.from, dashboardRange.range.to).catch(() => "error" as const)
-    : null;
+  const [dashboard, topCustomers] = dashboardRange
+    ? await Promise.all([
+        getHomeDashboard(restaurantId, dashboardRange.range.from, dashboardRange.range.to).catch(() => "error" as const),
+        canAccessRoute(session, "/customers")
+          ? listCustomers(restaurantId)
+              .then((all) => all.filter((c) => Number(c.total_spent) > 0).sort((a, b) => Number(b.total_spent) - Number(a.total_spent)).slice(0, 5))
+              .catch(() => null)
+          : Promise.resolve(null),
+      ])
+    : [null, null];
   const soldOutVariants = availability.filter((i) => !i.available && i.itemType === "variant");
   const soldOutOptions = availability.filter((i) => !i.available && i.itemType === "modifier_option");
   const availabilityHref = canAccessRoute(session, "/availability") ? "/availability" : null;
@@ -294,7 +302,7 @@ export default async function TodayPage({
               No pudimos cargar las ventas del periodo. Recarga la página para intentar de nuevo.
             </p>
           ) : (
-            <HomeDashboardCards data={dashboard} />
+            <HomeDashboardCards data={dashboard} topCustomers={topCustomers} />
           )}
         </section>
       )}

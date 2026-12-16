@@ -1,5 +1,6 @@
 "use client";
 
+import { placeWithName } from "@/lib/place-label";
 import { useEffect, useId, useState } from "react";
 import { ChefHat, CircleCheck, Clock, ListFilter, Search, X } from "lucide-react";
 import {
@@ -76,7 +77,7 @@ export function BillQueue({
 
   const term = normalizeText(query.trim());
   const sorted = sortQueue(bills).filter(
-    (b) => (kind === "ALL" || placeKind(b) === kind) && (!term || normalizeText(b.place_label).includes(term))
+    (b) => (kind === "ALL" || placeKind(b) === kind) && (!term || normalizeText(placeWithName(b)).includes(term))
   );
   const owed = sorted.filter((b) => queueStatus(b).tone !== "money-in");
   const paid = sorted.filter((b) => queueStatus(b).tone === "money-in");
@@ -114,7 +115,7 @@ export function BillQueue({
             <PlaceIcon kind={kind} className="size-5" />
           </span>
           <span className="flex min-w-0 flex-1 flex-col gap-1">
-            <span className="truncate text-body font-semibold leading-tight text-foreground">{bill.place_label}</span>
+            <span className="truncate text-body font-semibold leading-tight text-foreground">{placeWithName(bill)}</span>
             <span className={cn("inline-flex w-fit max-w-full items-center gap-1 rounded-full border px-2 py-0.5 text-caption leading-tight font-semibold", toneSoft[status.tone])}>
               {isPaid ? <CircleCheck className="size-3.5 shrink-0" aria-hidden /> : <Clock className="size-3.5 shrink-0" aria-hidden />}
               <span>{status.label}</span>

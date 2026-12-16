@@ -10,6 +10,7 @@ import { closeBill, getBillPaymentContext, openBill, removeBillDiscount, setBill
 import { equalSplitProgress } from "@/lib/split-progress";
 import { SPLIT_MODE, type SplitMode } from "@/config/constants";
 import type { Bill, BillPaymentContext, RecordPaymentResult } from "@/types/billing";
+import { placeWithName } from "@/lib/place-label";
 import { useChargeAmounts } from "../use-charge-amounts";
 import { CheckoutHeader } from "./checkout-header";
 import { StepAccount } from "./step-account";
@@ -202,7 +203,7 @@ export function CheckoutPanel({
     });
   }
 
-  const placeName = bill.place_label || fallbackLabel;
+  const placeName = bill.place_label ? placeWithName(bill) : fallbackLabel;
   // Si la cuenta ya está pagada o cerrada, la confirmación es el único paso útil.
   const effectiveStep: CheckoutStep =
     bill.status === "CLOSED" && step !== "done" ? "done" : step;
@@ -281,6 +282,7 @@ export function CheckoutPanel({
             progress={progress}
             closePending={closePending}
             onCloseBill={handleClose}
+            onBillChange={canManage ? setBill : undefined}
             onNextPerson={() => {
               setLastPayment(null);
               setStep(bill.split_mode === SPLIT_MODE.ITEMS ? "split" : "method");

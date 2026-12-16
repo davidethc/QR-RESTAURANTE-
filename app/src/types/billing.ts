@@ -1,3 +1,4 @@
+import type { BillCustomer } from "@/types/customers";
 import type {
   BillStatus,
   CashMovementReason,
@@ -120,6 +121,8 @@ export type Bill = {
   payments: BillPayment[];
   /** order_item_id -> cantidad ya pagada (pagos COMPLETED). */
   items_paid_qty: Record<string, number>;
+  /** A nombre de quién (nota de venta). null/ausente = consumidor final. */
+  customer?: BillCustomer | null;
 };
 
 export type OpenBillSummary = {

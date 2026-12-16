@@ -83,6 +83,21 @@ export interface ActiveOrderView {
   tickets: TicketView[];
 }
 
+/** "A nombre de" de la mesa abierta (lo pone el mesero; sale en la comanda). */
+export async function getTableCustomerName(tableId: string): Promise<string | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("table_sessions")
+    .select("customer_label")
+    .eq("table_id", tableId)
+    .eq("status", "ACTIVE")
+    .eq("table_kind", "TABLE")
+    .limit(1)
+    .maybeSingle();
+  if (error) throw error;
+  return data?.customer_label ?? null;
+}
+
 /** Pedido vigente de la mesa (sesión activa, no cancelado) con sus comandas. */
 export async function getActiveOrderForTable(
   tableId: string

@@ -5,6 +5,7 @@ import { DASHBOARD_SERVICE_LABEL, WEEKDAY_SHORT, groupByServiceOption } from "@/
 import { PAYMENT_METHOD_LABEL } from "@/lib/payment-method-labels";
 import { cn, formatPrice } from "@/lib/utils";
 import type { AvailabilityItem } from "@/lib/queries/availability";
+import type { CustomerSummary } from "@/types/customers";
 import type { ChannelSplit, HomeDashboard, HomeDashboardProduct } from "@/types/home-dashboard";
 
 type Format = (n: number) => string;
@@ -193,8 +194,36 @@ export function SoldOutCard({
   );
 }
 
+/** Los clientes registrados que más consumieron (desde siempre). */
+function TopCustomersCard({ rows }: { rows: CustomerSummary[] }) {
+  return (
+    <Card title="Clientes que más consumen" help="Suma de sus notas de venta desde que están registrados.">
+      {rows.length === 0 ? (
+        <p className="text-meta text-muted-foreground">Aún no hay ventas a nombre de un cliente.</p>
+      ) : (
+        <ol className="flex flex-col gap-2">
+          {rows.map((c, i) => (
+            <li key={c.id} className="flex items-center gap-2.5 text-body-sm">
+              <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-secondary text-caption font-semibold tabular-nums text-muted-foreground">
+                {i + 1}
+              </span>
+              <span className="min-w-0 flex-1 truncate text-foreground">{c.name}</span>
+              <span className="shrink-0 tabular-nums text-muted-foreground">{c.visits === 1 ? "1 visita" : `${c.visits} visitas`}</span>
+              <span className="w-20 shrink-0 text-right font-semibold tabular-nums text-foreground">{money(c.total_spent)}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+      <Link href="/customers" className="flex items-center gap-0.5 self-start text-body-sm font-semibold text-primary hover:underline">
+        Ver clientes
+        <ChevronRight className="size-4" aria-hidden />
+      </Link>
+    </Card>
+  );
+}
+
 /** The money cards of "Hoy" for the chosen range. Owner and Admin only. */
-export function HomeDashboardCards({ data }: { data: HomeDashboard }) {
+export function HomeDashboardCards({ data, topCustomers }: { data: HomeDashboard; topCustomers?: CustomerSummary[] | null }) {
   const services = groupByServiceOption(data.by_service);
   return (
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -226,6 +255,7 @@ export function HomeDashboardCards({ data }: { data: HomeDashboard }) {
       </Card>
       <ProductsCard title="Productos con más ventas" rows={data.top_products} empty="Sin ventas en este periodo." />
       <ProductsCard title="Productos menos vendidos" rows={data.bottom_products} empty="Sin ventas en este periodo." />
+      {topCustomers && <TopCustomersCard rows={topCustomers} />}
     </div>
   );
 }

@@ -15,6 +15,7 @@ import { DiscountDialog } from "../discount-dialog";
 import { PaymentsBlock } from "../payments-block";
 import { CancelCounterSaleDialog } from "../cancel-counter-sale-dialog";
 import { StepFooter } from "./step-footer";
+import { CustomerPicker } from "@/components/customers/customer-picker";
 
 /** Paso 1 · Cuenta: qué se consumió, ajustes y cuánto falta. */
 export function StepAccount({
@@ -77,6 +78,8 @@ export function StepAccount({
           removePending={removePending}
           onRemoveDiscount={canManage && open ? onRemoveDiscount : undefined}
         />
+
+        {canManage && editable && <CustomerPicker bill={bill} onBillChange={onBillChange} />}
 
         <div className="flex flex-wrap gap-2">
           {editable && (

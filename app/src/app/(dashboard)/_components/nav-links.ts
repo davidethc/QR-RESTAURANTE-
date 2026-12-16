@@ -4,6 +4,7 @@ import {
   Home,
   LayoutGrid,
   PackageX,
+  Contact,
   Settings,
   TrendingUp,
   Users,
@@ -35,6 +36,7 @@ export const NAV_GROUPS: readonly { label: string; links: readonly NavLink[] }[]
     links: [
       { href: "/today", label: "Hoy", icon: Home },
       { href: "/sales", label: "Ventas", icon: TrendingUp, also: ["/reports"] },
+      { href: "/customers", label: "Clientes", icon: Contact },
       { href: "/menu", label: "Carta", icon: UtensilsCrossed },
       { href: "/staff", label: "Personal", icon: Users },
     ],

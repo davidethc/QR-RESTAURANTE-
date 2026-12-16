@@ -22,6 +22,7 @@ export function toTicketBill(bill: PromoBill): TicketBill {
     bill_number: bill.bill_number,
     status: bill.status,
     place_label: bill.place_label ?? bill.table_name ?? `Mesa ${bill.table_number}`,
+    customer: bill.customer ? { name: bill.customer.name, tax_id: bill.customer.tax_id } : null,
     timestamp: bill.closed_at ?? bill.paid_at ?? new Date().toISOString(),
     lines: lines.map((i) => ({
       id: i.id,

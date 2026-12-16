@@ -15,6 +15,7 @@ import {
   Split,
   Tag,
   Trash2,
+  UserRound,
   UtensilsCrossed,
   X,
 } from "lucide-react";
@@ -75,6 +76,7 @@ export function StaffOrderBuilder({
   tableId,
   orderId,
   tableLabel,
+  customerName = null,
   tickets,
   reopenSessionId,
   initialView = "menu",
@@ -87,6 +89,8 @@ export function StaffOrderBuilder({
   /** Pedido vigente de la mesa; null = la primera comanda lo crea. */
   orderId: string | null;
   tableLabel: string;
+  /** "A nombre de" que ya tiene la mesa (sale en la comanda). */
+  customerName?: string | null;
   /** Comandas ya enviadas del pedido vigente. */
   tickets: TicketView[];
   /** Sesión de la mesa solo si pidió la cuenta: habilita "Reabrir mesa". */
@@ -109,6 +113,7 @@ export function StaffOrderBuilder({
   const [ticketOpen, setTicketOpen] = useState(false);
   const [confirmExit, setConfirmExit] = useState(false);
   const [pulse, setPulse] = useState<string | null>(null);
+  const [nameFor, setNameFor] = useState(customerName ?? "");
 
   // Misma clave mientras el pedido no cambie: reintentar "Enviar" tras un
   // corte de red no duplica la comanda en cocina.
@@ -209,11 +214,13 @@ export function StaffOrderBuilder({
     }
     setSaveError(null);
     startSaving(async () => {
+      const trimmedName = nameFor.trim();
       const result = await addTicket({
         orderId,
         tableId,
         items: orderLines,
         requestId: requestKey.get(),
+        ...(trimmedName !== (customerName ?? "") ? { customerName: trimmedName } : {}),
       });
       if (!result.ok) {
         setSaveError(result.error);
@@ -305,10 +312,10 @@ export function StaffOrderBuilder({
                   <button
                     type="button"
                     onClick={() => editLine(item)}
-                    aria-label={`Editar ${item.name} (nota, variante)`}
-                    className="ml-auto flex size-11 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"
+                    aria-label={`Nota para cocina de ${item.name}`}
+                    className="ml-auto flex h-11 items-center gap-1.5 rounded-full px-3 text-body-sm font-semibold text-muted-foreground hover:bg-muted hover:text-foreground"
                   >
-                    <Pencil className="size-4" aria-hidden />
+                    <Pencil className="size-4" aria-hidden /> Nota
                   </button>
                   {item.quantity > 1 && (
                     <button
@@ -358,6 +365,19 @@ export function StaffOrderBuilder({
             {saveError}
           </p>
         )}
+        <label className="flex min-h-12 items-center gap-2 rounded-control border border-border bg-background px-3 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30">
+          <UserRound className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+          <span className="shrink-0 text-body-sm font-semibold text-foreground">A nombre de</span>
+          <input
+            value={nameFor}
+            onChange={(e) => setNameFor(e.target.value)}
+            maxLength={40}
+            autoComplete="off"
+            autoCapitalize="words"
+            placeholder="Opcional"
+            className="min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-muted-foreground"
+          />
+        </label>
         {promoOff > 0 && (
           <p className="flex items-center justify-between gap-2 text-body-sm text-attention-soft-foreground">
             <span className="flex items-center gap-1.5">

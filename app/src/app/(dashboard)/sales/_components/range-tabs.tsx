@@ -54,18 +54,41 @@ export function SegmentedLinks({
   );
 }
 
-export function RangeTabs({ active }: { active: SalesRange }) {
+export type SalesView = "resumen" | "notas";
+
+function salesHref(range: SalesRange, view: SalesView): string {
+  const params = new URLSearchParams();
+  if (range !== "hoy") params.set("range", range);
+  if (view !== "resumen") params.set("vista", view);
+  const q = params.toString();
+  return q ? `/sales?${q}` : "/sales";
+}
+
+export function RangeTabs({ active, view = "resumen" }: { active: SalesRange; view?: SalesView }) {
   return (
     <div className="flex items-center gap-2">
       <CalendarDays className="size-4 text-muted-foreground" aria-hidden />
       <SegmentedLinks
-      ariaLabel="Periodo"
-      options={RANGES.map((r) => ({
-        href: r.value === "hoy" ? "/sales" : `/sales?range=${r.value}`,
-        label: r.label,
-        active: r.value === active,
-      }))}
+        ariaLabel="Periodo"
+        options={RANGES.map((r) => ({
+          href: salesHref(r.value, view),
+          label: r.label,
+          active: r.value === active,
+        }))}
       />
     </div>
+  );
+}
+
+/** Resumen (cifras y gráficos) o la lista de notas de venta del periodo. */
+export function SalesViewTabs({ range, view }: { range: SalesRange; view: SalesView }) {
+  return (
+    <SegmentedLinks
+      ariaLabel="Qué ver"
+      options={[
+        { href: salesHref(range, "resumen"), label: "Resumen", active: view === "resumen" },
+        { href: salesHref(range, "notas"), label: "Notas de venta", active: view === "notas" },
+      ]}
+    />
   );
 }

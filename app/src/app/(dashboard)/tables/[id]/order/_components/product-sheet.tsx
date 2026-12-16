@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { hasQuickNote, QUICK_NOTES, toggleQuickNote } from "@/lib/quick-notes";
 import { Textarea } from "@/components/ui/textarea";
 import { QuantityStepper } from "@/components/shared/quantity-stepper";
 import { cn, formatPrice } from "@/lib/utils";
@@ -227,8 +228,29 @@ export function ProductSheet({
 
         <div>
           <label htmlFor="line-note" className="mb-1.5 block text-body-sm font-semibold">
-            Nota
+            Nota para cocina
           </label>
+          <div className="mb-2 flex flex-wrap gap-1.5" role="group" aria-label="Notas rápidas">
+            {QUICK_NOTES.map((q) => {
+              const on = hasQuickNote(note, q);
+              return (
+                <button
+                  key={q}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => setNote((n) => toggleQuickNote(n, q).slice(0, MAX_NOTES_LENGTH))}
+                  className={cn(
+                    "min-h-10 rounded-full border px-3 text-body-sm font-medium transition-colors",
+                    on
+                      ? "border-attention-border bg-attention-soft text-attention-soft-foreground"
+                      : "border-border bg-card text-foreground hover:bg-muted"
+                  )}
+                >
+                  {q}
+                </button>
+              );
+            })}
+          </div>
           <Textarea
             id="line-note"
             value={note}

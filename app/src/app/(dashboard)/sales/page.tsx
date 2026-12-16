@@ -8,7 +8,10 @@ import { posPressable } from "@/components/shared/pos-tone";
 import { getMyRestaurant, getSalesReport } from "@/lib/queries/staff";
 import { canAccessRoute } from "@/lib/permissions";
 import { cn, formatPrice } from "@/lib/utils";
-import { RangeTabs, type SalesRange } from "./_components/range-tabs";
+import { getPrintingSettings } from "@/lib/actions/printing";
+import { listSalesNotes } from "@/lib/queries/customers";
+import { RangeTabs, SalesViewTabs, type SalesRange, type SalesView } from "./_components/range-tabs";
+import { SalesNotes } from "./_components/sales-notes";
 import { SalesSummary } from "./_components/sales-summary";
 
 // Ver la nota en (dashboard)/layout.tsx.
@@ -31,15 +34,20 @@ const RANGE_DETAIL: Record<SalesRange, string> = {
 export default async function SalesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ range?: string }>;
+  searchParams: Promise<{ range?: string; vista?: string }>;
 }) {
   await connection();
   const session = await getMyRestaurant();
   requireRouteAccess(session, "/sales");
 
-  const { range: rawRange } = await searchParams;
+  const { range: rawRange, vista } = await searchParams;
   const range: SalesRange = rawRange === "7d" || rawRange === "30d" ? rawRange : "hoy";
-  const report = await getSalesReport(session.restaurant.id, RANGE_DAYS[range]);
+  const view: SalesView = vista === "notas" ? "notas" : "resumen";
+  const [report, notes, printing] = await Promise.all([
+    getSalesReport(session.restaurant.id, RANGE_DAYS[range]),
+    view === "notas" ? listSalesNotes(session.restaurant.id, RANGE_DAYS[range]) : Promise.resolve(null),
+    view === "notas" ? getPrintingSettings(session.restaurant.id) : Promise.resolve(null),
+  ]);
   const { summary } = report;
   const byOrders = report.source === "orders";
   const openBills = report.open_bills && report.open_bills.count > 0 ? report.open_bills : null;
@@ -76,7 +84,10 @@ export default async function SalesPage({
       </section>
 
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-4 md:px-5">
-        <RangeTabs active={range} />
+        <div className="flex flex-wrap items-center gap-3">
+          <SalesViewTabs range={range} view={view} />
+          <RangeTabs active={range} view={view} />
+        </div>
         <Link
           href="/reports"
           className={cn(
@@ -90,7 +101,17 @@ export default async function SalesPage({
       </div>
 
       <div className="px-4 pb-12 pt-4 md:px-5">
-        <SalesSummary report={report} canOpenSettings={canAccessRoute(session, "/settings")} />
+        {notes && printing ? (
+          <SalesNotes
+            notes={notes}
+            timeZone={session.restaurant.timezone}
+            multiDay={range !== "hoy"}
+            settings={printing}
+            canSetCustomer={canAccessRoute(session, "/customers")}
+          />
+        ) : (
+          <SalesSummary report={report} canOpenSettings={canAccessRoute(session, "/settings")} />
+        )}
       </div>
     </main>
   );

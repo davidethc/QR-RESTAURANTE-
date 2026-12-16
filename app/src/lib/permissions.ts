@@ -7,7 +7,7 @@ export type Permission =
   | "home" | "pos" | "tables" | "kitchen" | "orders.attend" | "cash.manage" | "sales.summary"
   | "availability.edit" | "digitalMenu.view" | "printing.manage"
   | "menu.manage" | "members.manage" | "branch.edit"
-  | "sales.view" | "reports.view" | "inventory.manage" | "members.manageAdmins" | "branch.create" | "branch.delete";
+  | "sales.view" | "customers.manage" | "reports.view" | "inventory.manage" | "members.manageAdmins" | "branch.create" | "branch.delete";
 
 export const ROLE_PERMISSIONS: Readonly<Record<"OWNER" | "ADMIN" | "WAITER" | "KITCHEN", readonly (Permission | "*")[]>> = {
   OWNER: ["*"],
@@ -62,6 +62,7 @@ export const ROUTE_PERMISSIONS: Readonly<Record<string, Permission>> = {
   "/cash": "cash.manage",
   "/staff": "members.manage",
   "/sales": "sales.view",
+  "/customers": "customers.manage",
   "/reports": "reports.view",
   "/inventory": "inventory.manage",
   "/settings": "branch.edit",
