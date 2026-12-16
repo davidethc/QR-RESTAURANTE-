@@ -423,6 +423,10 @@
   display: none;
 }
 @media print {
+  html.comanda-printing,
+  html.comanda-printing body {
+    background: #fff !important;
+  }
   html.comanda-printing body > :not([data-comanda-print]) {
     display: none !important;
   }
