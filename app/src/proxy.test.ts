@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { proxy } from "./proxy";
-import { PANEL_PATH_HEADER } from "@/app/(dashboard)/_components/route-guard";
 
 const mocks = vi.hoisted(() => ({ claims: vi.fn(), device: vi.fn(), signOut: vi.fn(), from: vi.fn(), rpc: vi.fn() }));
 vi.mock("@/lib/devices/service", () => ({ checkDevice: mocks.device }));
@@ -22,24 +21,14 @@ beforeEach(() => {
 });
 const request = (path: string) => new NextRequest(`https://example.com${path}`);
 
-describe("proxy: sesión y reparto de trabajo con el layout", () => {
-  it("con sesión deja pasar y NO lee al miembro (eso lo hace el layout, una vez)", async () => {
+describe("proxy: solo sesión", () => {
+  it("con sesión deja pasar y NO lee al miembro (el permiso lo aplica cada página)", async () => {
     for (const path of ["/orders", "/cash", "/today?entrada=1", "/menu"]) {
       const response = await proxy(request(path));
       expect(response.headers.get("location")).toBeNull();
     }
     expect(mocks.rpc).not.toHaveBeenCalled();
     expect(mocks.from).not.toHaveBeenCalled();
-  });
-  it("le pasa al layout la ruta pedida con su query", async () => {
-    const response = await proxy(request("/today?entrada=1"));
-    // Las cabeceras reenviadas a la petición viajan como x-middleware-request-*.
-    expect(response.headers.get(`x-middleware-request-${PANEL_PATH_HEADER}`)).toBe("/today?entrada=1");
-  });
-  it("pisa un valor inyectado por el cliente en esa cabecera", async () => {
-    const forged = new NextRequest("https://example.com/orders", { headers: { [PANEL_PATH_HEADER]: "/anything" } });
-    const response = await proxy(forged);
-    expect(response.headers.get(`x-middleware-request-${PANEL_PATH_HEADER}`)).toBe("/orders");
   });
   it("sin autenticación va al login", async () => {
     mocks.claims.mockResolvedValue({ data: null });
