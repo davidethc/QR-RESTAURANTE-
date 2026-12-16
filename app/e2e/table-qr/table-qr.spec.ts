@@ -56,14 +56,14 @@ test.describe.serial("Table 2: waiter service and QR client (M18 P3, P4)", () =>
     testInfo.annotations.push({ type: "stale-session", description: closed ? "closed with Forzar cierre" : "none" });
     await openFloor(owner.page);
     await selectTable(owner.page);
-    await expect(tablePanel(owner.page).getByRole("button", { name: "Abrir mesa" })).toBeVisible();
+    await expect(tablePanel(owner.page).getByRole("button", { name: "Solo abrir la mesa" })).toBeVisible();
   });
 
   test("case 12 + 13: cancelling an order asks for a reason and hides Cobrar", async () => {
     const { page: wp } = waiter;
     await openFloor(wp);
     await selectTable(wp);
-    await tablePanel(wp).getByRole("button", { name: "Abrir mesa" }).click();
+    await tablePanel(wp).getByRole("button", { name: "Solo abrir la mesa" }).click();
     await tablePanel(wp).getByRole("link", { name: "Tomar pedido" }).click();
     await expect(wp.getByRole("heading", { name: "Mesa 2", level: 1 })).toBeVisible();
     await addSimpleProductStaff(wp);
@@ -96,8 +96,8 @@ test.describe.serial("Table 2: waiter service and QR client (M18 P3, P4)", () =>
     await openFloor(wp);
     await selectTable(wp);
     const panel = tablePanel(wp);
-    if (await panel.getByRole("button", { name: "Abrir mesa" }).isVisible()) {
-      await panel.getByRole("button", { name: "Abrir mesa" }).click();
+    if (await panel.getByRole("button", { name: "Solo abrir la mesa" }).isVisible()) {
+      await panel.getByRole("button", { name: "Solo abrir la mesa" }).click();
     }
     await panel.getByRole("link", { name: /Tomar pedido|Agregar productos/ }).click();
     await expect(wp.getByRole("heading", { name: "Mesa 2", level: 1 })).toBeVisible();

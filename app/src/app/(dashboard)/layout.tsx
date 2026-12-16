@@ -11,6 +11,8 @@ import { DashboardNav } from "./_components/dashboard-nav";
 import { DashboardNotifier } from "@/components/shared/dashboard-notifier";
 import { StaffLiveProvider } from "./_components/staff-live-provider";
 import { ChargeSheetProvider } from "./cash/_components/charge-sheet-host";
+import { ComandaPrinter } from "@/components/print/comanda-printer";
+import { isManager } from "@/lib/permissions";
 
 // Fuera del alcance de esta optimización: solo la ruta del comensal
 // (/r/[slug]/[mesa]) se migró a navegación instantánea. `instant = false`
@@ -71,11 +73,13 @@ export default async function DashboardLayout({
       <StaffLiveProvider restaurantId={session.restaurant.id} role={session.role}>
         <DashboardNotifier role={session.role} />
         <DashboardNav session={session} />
-        <ChargeSheetProvider role={session.role}>
-          <div id="contenido" tabIndex={-1} className="outline-none">
-            {children}
-          </div>
-        </ChargeSheetProvider>
+        <ComandaPrinter restaurantId={session.restaurant.id} enabled={isManager(session)}>
+          <ChargeSheetProvider role={session.role}>
+            <div id="contenido" tabIndex={-1} className="outline-none">
+              {children}
+            </div>
+          </ChargeSheetProvider>
+        </ComandaPrinter>
       </StaffLiveProvider>
     </div>
   );

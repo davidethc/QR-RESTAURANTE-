@@ -133,7 +133,6 @@ test.describe.serial("Cocina (KDS) de punta a punta", () => {
         return;
       }
       await charge.click();
-      await sheet.getByRole("button", { name: /^Continuar/ }).click();
       await sheet.getByRole("button", { name: "Exacto" }).click();
       await sheet.getByRole("button", { name: /^Cobrar \$/ }).click();
       const close = sheet.getByRole("button", { name: /Cerrar cuenta y liberar|^Listo$/ });

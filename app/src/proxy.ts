@@ -1,5 +1,6 @@
 import { DEVICE_COOKIE } from "@/lib/devices/constants";
 import { checkDevice } from "@/lib/devices/service";
+import { serverCookieOptions, serverSupabaseUrl } from "@/lib/supabase/config";
 import type { Database } from "@/types/database";
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
@@ -8,9 +9,10 @@ export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient<Database>(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    serverSupabaseUrl(),
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
     {
+      cookieOptions: serverCookieOptions(),
       cookies: {
         getAll() {
           return request.cookies.getAll();

@@ -1,7 +1,11 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { WifiOff } from "lucide-react";
 import { cn } from "@/lib/utils";
+
+/** Al abrir una pantalla el canal tarda 1-2 s en conectar: no es un corte. */
+const GRACE_MS = 4000;
 
 /**
  * Si el panel está recibiendo cambios en vivo.
@@ -17,6 +21,11 @@ import { cn } from "@/lib/utils";
  * `useStaffRealtime` sigue trayendo los cambios cada 20 s. Por eso el
  * aviso dice "reintentando" y no "error" — el trabajo continúa, solo
  * deja de ser instantáneo.
+ *
+ * El aviso amarillo sale solo si la desconexión dura más de 4 s: al entrar
+ * a una pantalla el canal siempre tarda un poco, y antes eso mostraba "Sin
+ * conexión" en cada carga y asustaba sin motivo. Mientras tanto dice
+ * "conectando…" en gris.
  */
 export function ConnectionStatus({
   connected,
@@ -25,7 +34,17 @@ export function ConnectionStatus({
   connected: boolean;
   className?: string;
 }) {
-  if (connected) {
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    if (connected) return;
+    const id = window.setTimeout(() => setLate(true), GRACE_MS);
+    return () => {
+      window.clearTimeout(id);
+      setLate(false);
+    };
+  }, [connected]);
+
+  if (connected || !late) {
     return (
       <span
         className={cn(
@@ -33,8 +52,11 @@ export function ConnectionStatus({
           className
         )}
       >
-        <span aria-hidden className="size-1.5 rounded-full bg-success-indicator" />
-        en vivo
+        <span
+          aria-hidden
+          className={cn("size-1.5 rounded-full", connected ? "bg-success-indicator" : "animate-pulse bg-muted-foreground")}
+        />
+        {connected ? "en vivo" : "conectando…"}
       </span>
     );
   }

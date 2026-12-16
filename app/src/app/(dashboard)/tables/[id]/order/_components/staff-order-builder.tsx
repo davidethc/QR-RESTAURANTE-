@@ -424,7 +424,7 @@ export function StaffOrderBuilder({
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Buscar producto…"
               aria-label="Buscar producto"
-              className="h-12 rounded-full pr-10 pl-9 text-body"
+              className="h-12 rounded-full pr-10 pl-9 text-body [&::-webkit-search-cancel-button]:appearance-none"
             />
             {query && (
               <button

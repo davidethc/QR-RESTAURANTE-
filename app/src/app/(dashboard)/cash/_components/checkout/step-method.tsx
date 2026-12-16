@@ -42,6 +42,7 @@ export function StepMethod({
   preferred,
   personLabel,
   onBack,
+  backLabel,
   onPaid,
 }: {
   bill: Bill;
@@ -51,6 +52,8 @@ export function StepMethod({
   preferred: Pick<BillPaymentContext, "preferredMethod" | "paysWithAmount"> | null;
   personLabel: string | null;
   onBack: () => void;
+  /** "Dividir" cuando se llegó directo desde la cuenta (todo junto). */
+  backLabel?: string;
   onPaid: (result: RecordPaymentResult, info: Omit<LastPayment, "change">) => void;
 }) {
   const [method, setMethod] = useState<MethodChoice>(preferred?.preferredMethod ?? PAYMENT_METHOD.CASH);
@@ -378,6 +381,7 @@ export function StepMethod({
       <StepFooter
         primaryArrow
         onBack={onBack}
+        backLabel={backLabel}
         hint={block}
         disabled={!!block}
         pending={submitting}

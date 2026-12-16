@@ -53,8 +53,8 @@ export async function createCounterOrder(page: Page, data: NewOrderData): Promis
 export async function payOpenChargeSheet(page: Page): Promise<void> {
   const sheet = page.getByRole("dialog", { name: /^Cobrar/ });
   await expect(sheet).toBeVisible();
+  // "Cobrar" on the account goes straight to the method (pay all at once).
   await sheet.getByRole("button", { name: /^Cobrar/ }).click();
-  await sheet.getByRole("button", { name: /^Continuar/ }).click();
   await sheet.getByRole("button", { name: /^Cobrar/ }).click();
   const done = sheet.getByRole("button", { name: "Listo" });
   await expect(done).toBeVisible();

@@ -143,11 +143,16 @@ export function TablePanel({
     });
   }
 
-  function open() {
+  /** Abre la mesa; con `takeOrder`, además va directo a tomar el pedido (un toque menos). */
+  function open(takeOrder = false) {
     startTransition(async () => {
       const r = await openTable(table.id);
       if (!r.ok) return notify.error(r.error);
       onOpened(r.data.sessionId);
+      if (takeOrder) {
+        router.push(`/tables/${table.id}/order`);
+        return;
+      }
       notify.success(`${label} abierta`);
       router.refresh();
     });
@@ -514,15 +519,25 @@ export function TablePanel({
       {canServeTable && (
         <footer className="flex flex-col gap-2 border-t border-border bg-card p-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:px-5">
           {!occupied ? (
-            <button
-              type="button"
-              disabled={pending}
-              onClick={open}
-              className={cn(posPressable, "flex min-h-14 items-center justify-center gap-2 rounded-button text-lead font-semibold shadow-md", toneSolid["money-in"])}
-            >
-              {pending ? <Loader2 className="size-5 animate-spin" aria-hidden /> : <DoorOpen className="size-5" aria-hidden />}
-              Abrir mesa
-            </button>
+            <>
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => open(true)}
+                className={cn(posPressable, "flex min-h-14 items-center justify-center gap-2 rounded-button text-lead font-semibold shadow-md", toneSolid["money-in"])}
+              >
+                {pending ? <Loader2 className="size-5 animate-spin" aria-hidden /> : <ChefHat className="size-5" aria-hidden />}
+                Tomar pedido
+              </button>
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => open()}
+                className={cn(posPressable, "flex min-h-11 items-center justify-center gap-2 rounded-button text-body-sm font-semibold text-muted-foreground hover:bg-muted")}
+              >
+                <DoorOpen className="size-4" aria-hidden /> Solo abrir la mesa
+              </button>
+            </>
           ) : (
             <>
               {primaryIsCharge && <ChargeButton total={balance ?? table.total} onClick={charge} primary />}
