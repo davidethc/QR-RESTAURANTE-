@@ -2524,3 +2524,26 @@ Ronda en navegador (Playwright, Chromium) sobre `integracion/s3` (build de produ
 ### Datos de prueba
 - Eliminados con la app: productos "QA Hamburguesa" (x2) y personalización "QA Extras".
 - Quedan (no se pueden cancelar con la app): cuentas #42 ($4,50) y #43 ($1,25) en efectivo, movimientos +$2 / −$1, el corte #4 (omitió folio #25) y la caja abierta nueva (fondo $20); pedidos QR #170 y #171 (rechazado). Mesa 2 conserva una sesión de cliente "Ana QA" y las mesas 1 y 3 siguen con las cuentas de $1,25 de antes.
+
+## 2026-12-16 — "Comanda lista" en un paso, cocina sin botones, "Imprimir nota de venta"
+
+**Cambio pedido por el dueño:**
+- El administrador imprime la comanda y, cuando sale el plato, pulsa **"Comanda lista"** y nada más.
+  - La comanda sale de cocina.
+  - Si era la última comanda pendiente del pedido, el pedido queda **entregado**: la cuenta pagada se cierra y la mesa se libera.
+  - Se confirma a los 5 s, con un "Deshacer" igual al de "Entregado" en Pedidos.
+- Cocina no tiene botones: ni "Imprimir" ni "Historial". `/kitchen/history` y `/kitchen/print/*` mandan a cocina de vuelta a `/kitchen`. Solo queda "Pantalla completa".
+- El botón del recibo pasa a llamarse "Imprimir nota de venta". No se imprime solo.
+
+**Verificado** (build local, base de Raíces, Playwright):
+
+| Prueba | Resultado |
+|---|---|
+| Mesero envía en Mesa 4: Cuy entero + Limonada natural | La comanda llega a cocina |
+| Pantalla de cocina | Único botón: "Pantalla completa" |
+| Cocina abre `/kitchen/history` o `/kitchen/print/<id>` | Termina en `/kitchen` |
+| Admin cobra $24,50 en efectivo | Pedido `PREPARING`, cuenta `PAID`; aparece "Imprimir nota de venta" |
+| Admin pulsa "Comanda lista" y luego "Deshacer" | La tarjeta vuelve; el ticket sigue `pending` en la base |
+| Admin pulsa "Comanda lista" y espera 8 s | Pedido `DELIVERED`, ticket `completed`, cuenta `CLOSED`, mesa `AVAILABLE`; la pantalla de cocina queda vacía |
+
+**Pendiente:** `e2e/kitchen/kitchen-kds.spec.ts` ya estaba desactualizado desde #93. Supone que cocina marca lista y que la comanda se devuelve desde el historial.

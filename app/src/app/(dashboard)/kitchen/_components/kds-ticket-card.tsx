@@ -3,11 +3,10 @@
 import { Check, CircleCheck, Clock, Flame, MessageSquareWarning, Printer, Sparkles, TimerReset } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useNow } from "@/components/shared/clock";
-import { ActionButton } from "@/components/shared/action-button";
+import { Button } from "@/components/ui/button";
 import { toneSoft, type PosTone } from "@/components/shared/pos-tone";
 import { formatTimer, serviceLabel, timerTone, type KdsThresholds, type KitchenTicket, type TimerTone } from "@/lib/kds";
 import { cn } from "@/lib/utils";
-import type { ActionResult } from "@/types/actions";
 import { KitchenPlaceIcon } from "./kitchen-place-icon";
 
 /** Semáforo del cronómetro: color + icono + texto, nunca color solo. */
@@ -101,23 +100,28 @@ function TicketHeader({
 
 /**
  * Comanda de cocina: lo que hay que preparar en letra grande, con variantes,
- * extras y notas separados. Cocina solo la mira; el administrador además la
- * imprime y la marca lista (`onReady`), y entonces sale de la pantalla.
+ * extras y notas separados. Cocina solo la mira, sin botones; el
+ * administrador además la imprime (`canPrint`) y la marca lista (`onReady`):
+ * sale de la pantalla y, si era la última del pedido, el pedido queda
+ * entregado.
  */
 export function KdsTicketCard({
   ticket,
   thresholds,
   mode,
+  canPrint = false,
   onReady,
 }: {
   ticket: KitchenTicket;
   thresholds: KdsThresholds;
   mode: "pending" | "completed";
-  onReady?: (ticketId: string) => Promise<ActionResult<unknown>>;
+  canPrint?: boolean;
+  onReady?: (ticket: KitchenTicket) => void;
 }) {
   const who = ticket.customer_name;
   const author = ticket.author_name ?? (ticket.source === "digital_menu" ? "Menú digital" : "Personal");
   const pending = mode === "pending";
+  const canMarkReady = pending && onReady !== undefined;
 
   return (
     <article className="relative flex flex-col overflow-hidden rounded-card border border-border bg-card shadow-sm motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200">
@@ -183,26 +187,30 @@ export function KdsTicketCard({
         </div>
       )}
 
-      <div className="flex gap-2 border-t border-border bg-background p-3">
-        <a
-          href={`/kitchen/print/${ticket.ticket_id}?print=1`}
-          target="_blank"
-          rel="noopener"
-          aria-label="Imprimir comanda (se abre en otra pestaña)"
-          className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-control border border-border bg-card text-body font-semibold text-foreground hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
-          <Printer aria-hidden className="size-5" /> Imprimir
-        </a>
-        {pending && onReady && (
-          <ActionButton
-            action={() => onReady(ticket.ticket_id)}
-            pendingText="Marcando lista…"
-            className="min-h-12 min-w-0 flex-1 bg-money-in text-body font-semibold text-money-in-foreground hover:bg-money-in/90"
-          >
-            <Check aria-hidden className="size-5" /> Comanda lista
-          </ActionButton>
-        )}
-      </div>
+      {(canPrint || canMarkReady) && (
+        <div className="flex gap-2 border-t border-border bg-background p-3">
+          {canPrint && (
+            <a
+              href={`/kitchen/print/${ticket.ticket_id}?print=1`}
+              target="_blank"
+              rel="noopener"
+              aria-label="Imprimir comanda (se abre en otra pestaña)"
+              className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-control border border-border bg-card text-body font-semibold text-foreground hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              <Printer aria-hidden className="size-5" /> Imprimir
+            </a>
+          )}
+          {canMarkReady && (
+            <Button
+              type="button"
+              onClick={() => onReady(ticket)}
+              className="min-h-12 min-w-0 flex-1 bg-money-in text-body font-semibold text-money-in-foreground hover:bg-money-in/90"
+            >
+              <Check aria-hidden className="size-5" /> Comanda lista
+            </Button>
+          )}
+        </div>
+      )}
     </article>
   );
 }

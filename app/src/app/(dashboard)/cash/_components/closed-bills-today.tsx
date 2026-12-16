@@ -9,7 +9,7 @@ import type { ClosedBillToday } from "@/lib/queries/cash";
  * Cuentas ya cobradas hoy (día comercial), con reimpresión a un toque.
  * Solo OWNER/ADMIN: el gate está en page.tsx, que ni siquiera pide esta
  * consulta si el rol es WAITER. "Reimprimir" abre el mismo ticket que
- * "Imprimir ticket" en la hoja de cobro — misma ruta, misma plantilla.
+ * "Imprimir nota de venta" en la hoja de cobro — misma ruta, misma plantilla.
  */
 export function ClosedBillsToday({
   bills,
@@ -56,7 +56,7 @@ export function ClosedBillsToday({
                     href={`/cash/ticket/${bill.id}?print=1`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    aria-label={`Reimprimir ticket de la cuenta ${bill.bill_number}`}
+                    aria-label={`Reimprimir nota de venta de la cuenta ${bill.bill_number}`}
                   >
                     <Printer aria-hidden />
                   </Link>

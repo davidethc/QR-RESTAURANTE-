@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { markDelivered } from "@/lib/actions/orders";
 import { notify } from "@/lib/notifications";
 import { notifyStaff } from "@/lib/notifications-staff";
+import type { ActionResult } from "@/types/actions";
 
 export const DELIVERY_UNDO_MS = 5000;
 
@@ -23,17 +24,24 @@ type Scheduled = {
  *   mesero ya dijo "entregado" y no deshizo).
  * - Cerrar la pestaña o perder la página: el pedido queda sin entregar,
  *   que es el fallo seguro.
+ *
+ * `run` es la acción que confirma: `markDelivered` por pedido (Pedidos) o
+ * `completeTicket` por comanda (Cocina, donde "Comanda lista" también
+ * entrega el pedido).
  */
 export function useDeferredDelivery(
-  onCommitted: (orderId: string) => void | Promise<void>
+  onCommitted: (id: string) => void | Promise<void>,
+  run: (id: string) => Promise<ActionResult<unknown>> = markDelivered
 ) {
   const [pendingIds, setPendingIds] = useState<ReadonlySet<string>>(
     () => new Set()
   );
   const scheduled = useRef(new Map<string, Scheduled>());
   const onCommittedRef = useRef(onCommitted);
+  const runRef = useRef(run);
   useEffect(() => {
     onCommittedRef.current = onCommitted;
+    runRef.current = run;
   });
 
   const release = useCallback((orderId: string) => {
@@ -48,7 +56,7 @@ export function useDeferredDelivery(
   const commit = useCallback(
     async (orderId: string) => {
       scheduled.current.delete(orderId);
-      const result = await markDelivered(orderId);
+      const result = await runRef.current(orderId);
       if (!result.ok) {
         notify.error(result.error);
         release(orderId);
@@ -92,11 +100,12 @@ export function useDeferredDelivery(
 
   useEffect(() => {
     const pending = scheduled.current;
+    const confirm = runRef;
     return () => {
       for (const [orderId, { timer, toastId }] of pending) {
         clearTimeout(timer);
         notifyStaff.dismiss(toastId);
-        void markDelivered(orderId).then((result) => {
+        void confirm.current(orderId).then((result) => {
           if (!result.ok) notify.error(result.error);
         });
       }

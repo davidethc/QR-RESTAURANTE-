@@ -124,7 +124,7 @@ export function StepAccount({
         <StepFooter>
           <Button asChild variant="outline" className="h-14 flex-1 px-5 text-body font-semibold">
             <Link href={`/cash/ticket/${bill.id}?print=1`} target="_blank" rel="noopener noreferrer">
-              <Printer aria-hidden /> Imprimir ticket
+              <Printer aria-hidden /> Imprimir nota de venta
             </Link>
           </Button>
         </StepFooter>
