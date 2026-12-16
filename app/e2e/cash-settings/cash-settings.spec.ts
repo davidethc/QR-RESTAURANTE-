@@ -207,9 +207,7 @@ test("P2: sold-out product variant shows Agotado, then available again", async (
     await expect(async () => {
       await page.goto(`/pedir/${QA_SLUG}`);
       await expect(page.getByRole("navigation", { name: "Categorías" })).toBeVisible();
-      // Sections are collapsed accordions: open every one so the product card renders.
-      const collapsed = page.locator("main h2 button[aria-expanded='false']");
-      while ((await collapsed.count()) > 0) await collapsed.first().click();
+      // Every section lists all its dishes, so the sold-out row is already rendered.
       await expect(page.getByText(/Agotado/i).first()).toBeVisible({ timeout: 2_000 });
     }).toPass({ timeout: 60_000, intervals: [2_000, 5_000] });
   } finally {

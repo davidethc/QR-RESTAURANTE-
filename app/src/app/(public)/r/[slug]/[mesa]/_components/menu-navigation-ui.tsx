@@ -140,7 +140,7 @@ export function MenuToolbar({
   );
 }
 
-/** Every category as a collapsible section. */
+/** Every category as a section with all its dishes listed. */
 export function MenuSectionList({
   nav,
   title,
@@ -157,17 +157,14 @@ export function MenuSectionList({
   promos?: Record<string, ProductPromo>;
 }) {
   return (
-    <section aria-labelledby="menu-list-title" className="flex flex-col gap-3 px-4">
-      <h2 id="menu-list-title" className="font-display text-title-sm font-bold text-foreground">
+    <section aria-labelledby="menu-list-title" className="flex flex-col gap-8 px-4">
+      <h2 id="menu-list-title" className="sr-only">
         {title}
       </h2>
       {categories.map((category) => (
         <CategorySection
           key={category.id}
           category={category}
-          isOpen={nav.state.open.includes(category.id)}
-          onToggle={nav.toggle}
-          onCollapse={nav.collapse}
           sectionRef={nav.attachSection}
           onSelectProduct={onSelectProduct}
           cartQuantities={cartQuantities}
@@ -239,8 +236,7 @@ export function MenuSearchResults({
 /**
  * "Volver arriba": one small round button right above the fixed action bar,
  * shown only after scrolling, so it never hides the dishes or the chips.
- * Each open category already has its own "Contraer" in its sticky header,
- * and the chips at the top jump to any category.
+ * The chips at the top jump to any category.
  */
 export function BackToTopButton({ nav }: { nav: MenuNavigation }) {
   return (

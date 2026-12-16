@@ -336,48 +336,7 @@
     }
 }
 /*
-  Customer menu: "Desliza" hint on the horizontal dish rows.
-
-  The pill fades in once and then stays: the old loop faded it to zero
-  every 4.2 s, which on a phone read as the hint cutting out. The finger
-  glides left and back in a 2.4 s cycle whose first and last keyframes are
-  the same pose, so iterations join without a jump. Only transform and
-  opacity, on an HTML wrapper (not the SVG), so it stays on the compositor
-  while the page scrolls. `will-change` lives here because the element only
-  exists while the hint is showing.
-*/
-.swipe-hint {
-  animation: swipe-hint-in 320ms cubic-bezier(0.23, 1, 0.32, 1) both;
-}
-.swipe-hint-finger {
-  animation: swipe-hint-glide 2.4s cubic-bezier(0.65, 0, 0.35, 1) 0.3s infinite;
-  will-change: transform;
-}
-@media (prefers-reduced-motion: reduce) {
-  .swipe-hint {
-    animation: swipe-hint-fade 240ms ease both;
-  }
-  .swipe-hint-finger {
-    animation: none;
-    will-change: auto;
-  }
-}
-@keyframes swipe-hint-in {
-  from { opacity: 0; transform: translateX(8px); }
-  to { opacity: 1; transform: none; }
-}
-@keyframes swipe-hint-glide {
-  0%, 12% { transform: translateX(0); }
-  50%, 62% { transform: translateX(-10px); }
-  100% { transform: translateX(0); }
-}
-@keyframes swipe-hint-fade {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-/*
-  Customer menu title: "Sabor Code" writes itself in once on load. A clip
+  Customer menu title (the restaurant's name) writes itself in once on load. A clip
   sweeps left to right (the first letter is already painted, so the title
   never waits on the animation to count as content), then the honey
   flourish draws under it. Clip and transform only; nothing reflows. With

@@ -24,7 +24,8 @@ test.describe("Menú digital público", () => {
       return;
     }
 
-    await page.getByRole("button", { name: /^Agregar combo|platos · desde/ }).first().click();
+    // A dish row (inside a category section), not a combo: its sheet has "Agregar".
+    await page.locator("section[data-section-id] button:not([disabled])").first().click();
     await page.getByRole("button", { name: /agregar/i }).first().click();
     await expect(page.getByRole("button", { name: /Ver pedido con \d+ producto/ })).toBeVisible();
   });
