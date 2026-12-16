@@ -1,11 +1,18 @@
 import { DEVICE_COOKIE } from "@/lib/devices/constants";
 import { checkDevice } from "@/lib/devices/service";
 import { serverCookieOptions, serverSupabaseUrl } from "@/lib/supabase/config";
+import { homePath } from "@/lib/brand";
 import type { Database } from "@/types/database";
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 export async function proxy(request: NextRequest) {
+  // La raíz del dominio no tiene página: redirección directa (307), sin
+  // pintar nada ni consultar la sesión.
+  if (request.nextUrl.pathname === "/") {
+    return NextResponse.redirect(new URL(homePath(), request.url));
+  }
+
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient<Database>(
@@ -97,6 +104,7 @@ export const config = {
   // (el getClaims de arriba) en cada carga Y en cada navegación, para
   // acabar cayendo siempre en el `return response` de abajo.
   matcher: [
+    "/",
     "/orders/:path*",
     "/kitchen/:path*",
     "/menu/:path*",
