@@ -31,7 +31,9 @@ const STEPS = [
  * hoja de cobro que abren Mesas y Pedidos (charge-sheet.tsx):
  *   1. Cuenta: qué se consumió, descuentos, pagos previos y saldo.
  *   2. ¿Cómo pagan?: todo junto, partes iguales (una persona a la vez) o
- *      por productos.
+ *      por productos. Casi siempre es "todo junto", así que "Cobrar" salta
+ *      directo al método; dividir queda a un toque ("Dividir" abajo a la
+ *      izquierda, o el paso en la barra).
  *   3. Método: efectivo (con teclado y vuelto), tarjeta o transferencia.
  *   4. Listo: confirmación y "Siguiente persona" si falta alguien.
  *
@@ -235,7 +237,7 @@ export function CheckoutPanel({
             }}
             onRemoveDiscount={handleRemoveDiscount}
             onCloseBill={handleClose}
-            onNext={() => setStep("split")}
+            onNext={() => setStep(bill.split_mode === SPLIT_MODE.NONE ? "method" : "split")}
           />
         )}
         {effectiveStep === "split" && (
@@ -267,6 +269,7 @@ export function CheckoutPanel({
                   : null
             }
             onBack={() => setStep("split")}
+            backLabel={bill.split_mode === SPLIT_MODE.NONE ? "Dividir" : undefined}
             onPaid={handlePaid}
           />
         )}

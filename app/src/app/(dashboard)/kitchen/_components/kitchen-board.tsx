@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState, useTransition } from "react";
 import Link from "next/link";
-import { ChefHat, History, Maximize2, Minimize2, Power } from "lucide-react";
+import { ChefHat, History, Maximize2, Minimize2, Power, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/shared/empty-state";
 import { OfflineBanner } from "@/components/shared/offline-banner";
@@ -10,6 +10,7 @@ import { StatusMetric, StatusPill, StatusStrip } from "@/components/shared/statu
 import { useNow } from "@/components/shared/clock";
 import { useLiveActions, useLiveEvents } from "@/app/(dashboard)/_components/staff-live-provider";
 import { useDeferredDelivery } from "@/hooks/use-deferred-delivery";
+import { useComandaPrinter } from "@/components/print/comanda-printer";
 import { useFullscreen } from "@/hooks/use-fullscreen";
 import { completeTicket, setKdsSettings } from "@/lib/actions/kds";
 import { readKitchenTickets } from "@/lib/queries/staff-client";
@@ -94,6 +95,7 @@ export function KitchenBoard({
   }, [refetch]);
 
   const { afterMutation } = useLiveActions();
+  const printer = useComandaPrinter();
   const { pendingIds, scheduleDelivery } = useDeferredDelivery(async () => {
     await refetch();
     afterMutation();
@@ -159,6 +161,17 @@ export function KitchenBoard({
           <>
             {canManage && (
               <KdsSettings.Trigger open={settingsOpen} onToggle={() => setSettingsOpen((v) => !v)} />
+            )}
+            {canManage && printer && (
+              <Button
+                variant={printer.auto ? "default" : "outline"}
+                className="min-h-12 px-4"
+                aria-pressed={printer.auto}
+                onClick={() => printer.setAuto(!printer.auto)}
+                title="Solo en este equipo: cada comanda nueva sale sola por la impresora"
+              >
+                <Printer aria-hidden className="size-4" /> Imprimir al llegar: {printer.auto ? "Sí" : "No"}
+              </Button>
             )}
             {canManage && (
               <Button asChild variant="outline" className="min-h-12 px-4">

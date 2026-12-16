@@ -6,6 +6,7 @@ import type { KitchenTicketsPayload } from "@/lib/kds";
 import type { KitchenTicketsQuery } from "@/lib/validations/kds";
 import type { OrderStatus, CallStatus } from "@/config/constants";
 import type { StaffOrder, StaffWaiterCall } from "@/types/staff";
+import type { PrintingSettings } from "@/types/printing";
 
 /**
  * Lecturas del panel desde el NAVEGADOR, directo a Supabase.
@@ -88,4 +89,12 @@ export async function readKitchenTickets(
   });
   if (error) throw error;
   return data as unknown as KitchenTicketsPayload;
+}
+
+/** Tamaño de letra de la comanda y zona horaria, para imprimir desde el navegador. */
+export async function readPrintingSettings(restaurantId: string): Promise<PrintingSettings> {
+  const supabase = createClient();
+  const { data, error } = await supabase.rpc("get_printing_settings", { p_restaurant_id: restaurantId });
+  if (error) throw error;
+  return data as unknown as PrintingSettings;
 }

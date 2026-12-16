@@ -3,6 +3,7 @@
 import { Check, CircleCheck, Clock, Flame, MessageSquareWarning, Printer, Sparkles, TimerReset } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useNow } from "@/components/shared/clock";
+import { useComandaPrinter } from "@/components/print/comanda-printer";
 import { Button } from "@/components/ui/button";
 import { toneSoft, type PosTone } from "@/components/shared/pos-tone";
 import { formatTimer, serviceLabel, timerTone, type KdsThresholds, type KitchenTicket, type TimerTone } from "@/lib/kds";
@@ -122,6 +123,8 @@ export function KdsTicketCard({
   const author = ticket.author_name ?? (ticket.source === "digital_menu" ? "Menú digital" : "Personal");
   const pending = mode === "pending";
   const canMarkReady = pending && onReady !== undefined;
+  const printer = useComandaPrinter();
+  const printed = printer?.printed.has(ticket.ticket_id) ?? false;
 
   return (
     <article className="relative flex flex-col overflow-hidden rounded-card border border-border bg-card shadow-sm motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200">
@@ -189,7 +192,19 @@ export function KdsTicketCard({
 
       {(canPrint || canMarkReady) && (
         <div className="flex gap-2 border-t border-border bg-background p-3">
-          {canPrint && (
+          {canPrint && printer && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => printer.print(ticket)}
+              aria-label={printed ? "Reimprimir comanda (ya se imprimió en este equipo)" : "Imprimir comanda"}
+              className="min-h-12 min-w-0 flex-1 text-body font-semibold"
+            >
+              {printed ? <CircleCheck aria-hidden className="size-5 text-money-in" /> : <Printer aria-hidden className="size-5" />}
+              {printed ? "Reimprimir" : "Imprimir"}
+            </Button>
+          )}
+          {canPrint && !printer && (
             <a
               href={`/kitchen/print/${ticket.ticket_id}?print=1`}
               target="_blank"

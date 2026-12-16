@@ -416,3 +416,20 @@
   from { transform: scaleX(0); }
   to { transform: scaleX(1); }
 }
+
+/* Comanda impresa desde la misma pantalla (components/print/comanda-printer):
+   en pantalla no existe; al imprimir es lo único que sale. */
+[data-comanda-print] {
+  display: none;
+}
+@media print {
+  html.comanda-printing body > :not([data-comanda-print]) {
+    display: none !important;
+  }
+  html.comanda-printing [data-comanda-print] {
+    display: block;
+    width: 80mm;
+    background: #fff;
+    color: #000;
+  }
+}
