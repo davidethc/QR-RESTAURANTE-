@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ROLE_PERMISSIONS, canAccessRoute, canHandleMoney, filterAllowedLinks, getLandingPath, getRoles, getRouteRedirect, hasPermission, isManager, type Permission, type PermissionRole } from "./permissions";
+import { ROLE_PERMISSIONS, canAccessRoute, canHandleMoney, filterAllowedLinks, getEntryPath, getLandingPath, getRoles, getRouteRedirect, hasPermission, isManager, type Permission, type PermissionRole } from "./permissions";
 
 const screens: Permission[] = ["home", "pos", "tables", "kitchen", "menu.manage", "cash.manage", "availability.edit", "digitalMenu.view", "printing.manage", "branch.edit", "orders.attend"];
 const PANEL = ["/today", "/orders", "/tables", "/kitchen", "/menu", "/availability", "/cash", "/sales", "/reports", "/staff", "/settings", "/settings/printing", "/settings/menu-digital", "/security"];
@@ -57,6 +57,13 @@ describe("sesión y navegación", () => {
     expect(getLandingPath(member)).toBe("/tables");
     expect(getRouteRedirect(member, "/kitchen")).toBeNull();
     expect(getRouteRedirect(member, "/cash")).toBe("/tables");
+  });
+  it("al iniciar sesión el administrador entra a Caja si el cobro está activo", () => {
+    expect(getEntryPath("ADMIN", true)).toBe("/cash");
+    expect(getEntryPath("OWNER", true)).toBe("/cash");
+    expect(getEntryPath("ADMIN", false)).toBe("/today");
+    expect(getEntryPath("WAITER", true)).toBe("/tables");
+    expect(getEntryPath("KITCHEN", true)).toBe("/kitchen");
   });
   it("sidebar usa matriz y límites de segmento", () => {
     const links = ["/today", "/orders", "/tables", "/menu", "/cash", "/settings"].map((href) => ({ href }));

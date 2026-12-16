@@ -5,23 +5,7 @@ import { canAccessRoute, filterAllowedLinks, getRoles, type PermissionSource, ty
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  LogOut,
-  ClipboardList,
-  LayoutGrid,
-  ChefHat,
-  UtensilsCrossed,
-  Settings,
-  Wallet,
-  Home,
-  TrendingUp,
-  Users,
-  BarChart3,
-  ShieldCheck,
-  Menu,
-  PackageX,
-  type LucideIcon,
-} from "lucide-react";
+import { LogOut, Menu } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -43,6 +27,7 @@ import type { MyRestaurant } from "@/types/staff";
 import { ConnectionStatus } from "@/components/shared/connection-status";
 import { useLiveConnected, useLiveCounters } from "./staff-live-provider";
 import { formatBadge, navBadgeFor, type StaffCounters } from "@/lib/staff-counters";
+import { NAV_GROUPS, SETTINGS_LINK, currentNavLink, isNavLinkActive, type NavLink } from "./nav-links";
 
 const ROLE_LABEL: Record<PermissionRole, string> = {
   OWNER: "Dueño",
@@ -50,40 +35,6 @@ const ROLE_LABEL: Record<PermissionRole, string> = {
   WAITER: "Mesero",
   KITCHEN: "Cocina",
 };
-
-type NavLink = { href: string; label: string; icon: LucideIcon };
-
-const NAV_GROUPS: { label: string; links: NavLink[] }[] = [
-  {
-    label: "Operación",
-    links: [
-      { href: "/today", label: "Hoy", icon: Home },
-      { href: "/orders", label: "Pedidos", icon: ClipboardList },
-      { href: "/kitchen", label: "Cocina", icon: ChefHat },
-      { href: "/tables", label: "Mesas", icon: LayoutGrid },
-      { href: "/cash", label: "Caja", icon: Wallet },
-      { href: "/availability", label: "Disponibilidad", icon: PackageX },
-    ],
-  },
-  {
-    label: "Negocio",
-    links: [
-      { href: "/sales", label: "Ventas", icon: TrendingUp },
-      { href: "/menu", label: "Carta", icon: UtensilsCrossed },
-      { href: "/reports", label: "Reportes", icon: BarChart3 },
-      { href: "/staff", label: "Personal", icon: Users },
-      { href: "/security", label: "Historial de seguridad", icon: ShieldCheck },
-    ],
-  },
-];
-
-const SETTINGS_LINK: NavLink = {
-  href: "/settings",
-  label: "Configuración",
-  icon: Settings,
-};
-
-const ALL_LINKS = [...NAV_GROUPS.flatMap((g) => g.links), SETTINGS_LINK];
 
 function NavItem({
   link,
@@ -165,7 +116,7 @@ function NavList({
             <NavItem
               key={link.href}
               link={link}
-              active={pathname.startsWith(link.href)}
+              active={isNavLinkActive(link, pathname)}
               badge={navBadgeFor(link.href, counters)}
               compact={compact}
               onNavigate={onNavigate}
@@ -177,7 +128,7 @@ function NavList({
         <nav aria-label="Cuenta" className="mt-auto border-t border-border pt-3">
           <NavItem
             link={SETTINGS_LINK}
-            active={pathname.startsWith(SETTINGS_LINK.href)}
+            active={isNavLinkActive(SETTINGS_LINK, pathname)}
             compact={compact}
             onNavigate={onNavigate}
           />
@@ -207,7 +158,7 @@ export function DashboardNav({ session }: { session: MyRestaurant }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const initials = (session.user.full_name ?? "?").slice(0, 1).toUpperCase();
-  const current = ALL_LINKS.find((l) => pathname.startsWith(l.href));
+  const current = currentNavLink(pathname);
   const counters = useLiveCounters();
   const connected = useLiveConnected();
 

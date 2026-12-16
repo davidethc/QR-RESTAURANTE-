@@ -2,8 +2,8 @@ import { expect, test } from "@playwright/test";
 import { credentialsFor, login, missingCredentialsReason, type QaRole } from "./support/qa";
 
 const landings: Array<{ role: QaRole; landing: RegExp }> = [
-  { role: "owner", landing: /\/today/ },
-  { role: "waiter", landing: /\/(tables|orders|today)/ },
+  { role: "owner", landing: /\/(cash|today)/ },
+  { role: "waiter", landing: /\/tables/ },
   { role: "kitchen", landing: /\/kitchen/ },
 ];
 

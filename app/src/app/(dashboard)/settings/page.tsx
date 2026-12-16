@@ -1,4 +1,5 @@
 import { requireRouteAccess } from "@/lib/auth/require-route-access";
+import { canAccessRoute } from "@/lib/permissions";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { LayoutGrid, QrCode, Settings, Wallet } from "lucide-react";
@@ -64,7 +65,7 @@ export default async function SettingsPage() {
         </div>
       </section>
       <div className="grid items-start gap-4 px-4 pb-10 pt-4 md:px-5 xl:grid-cols-2">
-        <SettingsLinkCards menuStatus={menuStatus} className="xl:col-span-2" />
+        <SettingsLinkCards menuStatus={menuStatus} showSecurity={canAccessRoute(session, "/security")} className="xl:col-span-2" />
         <SettingsForm restaurant={restaurant} />
         <div className="flex flex-col gap-4">
           {canQr && <QrSettingsForm restaurant={restaurant} />}

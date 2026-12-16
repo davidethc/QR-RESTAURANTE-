@@ -100,6 +100,15 @@ export function getLandingPath(source: PermissionSource): string {
   return hasPermission(source, "home") ? "/today" : "/login";
 }
 
+/**
+ * Primera pantalla al iniciar sesión. Quien cobra empieza en Caja, que es
+ * donde trabaja (si el restaurante no usa el cobro, en Hoy); el mesero y
+ * cocina, en la suya.
+ */
+export function getEntryPath(source: PermissionSource, billingEnabled: boolean): string {
+  return billingEnabled && canHandleMoney(source) ? "/cash" : getLandingPath(source);
+}
+
 export function getRouteRedirect(source: PermissionSource, path: string): string | null {
   if (canAccessRoute(source, path)) return null;
   const landing = getLandingPath(source);
