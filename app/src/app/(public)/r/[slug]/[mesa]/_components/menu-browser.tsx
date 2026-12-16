@@ -4,15 +4,9 @@ import { useCallback, useMemo, useState } from "react";
 import { ShoppingBag, MessageCircle, Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SuggestionsRow } from "./suggestions-row";
-import { useMenuNavigation } from "./use-menu-navigation";
 import { useCartQuantities, useMenuSearch } from "./use-menu-search";
-import {
-  BackToTopButton,
-  MenuNavRoot,
-  MenuSearchResults,
-  MenuSectionList,
-  MenuToolbar,
-} from "./menu-navigation-ui";
+import { MenuSearchResults } from "./menu-navigation-ui";
+import { CartaSearchBar, CategoryGrid, CategoryPage, useCartaCategory } from "./carta";
 import { ProductSheet } from "./product-sheet";
 import { CartSheet } from "./cart-sheet";
 import { ServiceButtons } from "./service-buttons";
@@ -20,9 +14,9 @@ import { useTableStatus } from "./table-status-provider";
 import { useLiveMenuCategories } from "@/hooks/use-live-menu";
 import { useCart } from "@/hooks/use-cart";
 import { notify } from "@/lib/notifications";
-import { getMenuSuggestions, flattenSuggestions } from "@/lib/suggestions";
+import { getMenuSuggestions } from "@/lib/suggestions";
 import { buildWhatsappUrl } from "@/lib/whatsapp";
-import { formatPrice } from "@/lib/utils";
+import { cn, formatPrice } from "@/lib/utils";
 import { needsChoice } from "@/lib/order-lines";
 import type { PublicCategory, PublicProduct, StaffProductDetail } from "@/types/menu";
 
@@ -47,10 +41,10 @@ export function MenuBrowser({
   // M09: la disponibilidad se actualiza sola mientras la carta está abierta.
   const categories = useLiveMenuCategories(slug, initialCategories);
   const [query, setQuery] = useState("");
-  // Open sections, active chip, scroll-spy and every automatic scroll:
-  // shared with the digital menu (/pedir). See use-menu-navigation.ts.
+  // Carta of categories → one category's dishes; shared with /pedir. See carta.tsx.
   const categoryIds = useMemo(() => categories.map((c) => c.id), [categories]);
-  const nav = useMenuNavigation(categoryIds);
+  const carta = useCartaCategory(categoryIds);
+  const openCategory = carta.openId ? categories.find((c) => c.id === carta.openId) ?? null : null;
 
   const [selectedProduct, setSelectedProduct] = useState<PublicProduct | null>(
     null
@@ -74,10 +68,6 @@ export function MenuBrowser({
   // marcó nada como Destacado, se arman combos plato+bebida ordenados
   // de más barato a más caro — ver lib/suggestions.ts.
   const suggestions = useMemo(() => getMenuSuggestions(categories), [categories]);
-  const suggestedProducts = useMemo(
-    () => flattenSuggestions(suggestions),
-    [suggestions]
-  );
 
   const results = useMenuSearch(categories, query);
 
@@ -103,17 +93,28 @@ export function MenuBrowser({
   return (
     // Generous bottom padding: the fixed action bar is ~9rem tall with
     // "Ver pedido" visible. Without it the last dish is hidden under it.
-    <MenuNavRoot nav={nav} className="flex flex-col gap-6 pb-44">
-      <MenuToolbar
-        nav={nav}
-        categories={categories}
-        query={query}
-        onQueryChange={setQuery}
-        placeholder="Buscar un plato o bebida"
-        searchLabel="Buscar en la carta"
-      />
+    <div className="flex flex-col gap-6 pb-44">
+      {openCategory ? (
+        <CategoryPage
+          category={openCategory}
+          categories={categories}
+          pageRef={carta.pageRef}
+          onBack={carta.close}
+          onSwitch={carta.open}
+          onSelectProduct={setSelectedProduct}
+          cartQuantities={cartQuantities}
+        />
+      ) : (
+        <CartaSearchBar
+          query={query}
+          onQueryChange={setQuery}
+          placeholder="Buscar un plato o bebida"
+          label="Buscar en la carta"
+        />
+      )}
 
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+      {/* Stays mounted under an open category, so going back is instant. */}
+      <div className={cn("mx-auto w-full max-w-3xl flex-col gap-6", openCategory ? "hidden" : "flex")}>
         {!inTable && (
           <div className="px-4">
             <div
@@ -132,19 +133,13 @@ export function MenuBrowser({
           </div>
         )}
 
+        {results === null && <CategoryGrid title="La carta" categories={categories} onOpen={carta.open} />}
+
         {results === null && (
           <SuggestionsRow suggestions={suggestions} onSelectProduct={setSelectedProduct} onAddCombo={addCombo} />
         )}
 
-        {results === null ? (
-          <MenuSectionList
-            nav={nav}
-            title="La carta"
-            categories={categories}
-            onSelectProduct={setSelectedProduct}
-            cartQuantities={cartQuantities}
-          />
-        ) : (
+        {results !== null && (
           <MenuSearchResults
             query={query}
             results={results}
@@ -178,16 +173,6 @@ export function MenuBrowser({
         orderingClosed={!canOrder}
         restaurantName={restaurantName}
         whatsappPhone={whatsappPhone}
-        suggestedProducts={suggestedProducts}
-        onAddSuggestion={(product) => {
-          if (needsChoice(productDetails[product.id])) {
-            setCartOpen(false);
-            setSelectedProduct(product);
-            return;
-          }
-          cart.addItem(product, 1, "");
-          notify.itemAdded(product.name);
-        }}
       />
 
       {/* Native-app action bar: lifted over the content with its own
@@ -201,7 +186,6 @@ export function MenuBrowser({
         }}
       >
         <div className="relative mx-auto flex w-full max-w-3xl flex-col gap-2 px-4 pt-3">
-          <BackToTopButton nav={nav} />
           {cart.itemCount > 0 && (
             <Button
               size="lg"
@@ -242,6 +226,6 @@ export function MenuBrowser({
           )}
         </div>
       </div>
-    </MenuNavRoot>
+    </div>
   );
 }

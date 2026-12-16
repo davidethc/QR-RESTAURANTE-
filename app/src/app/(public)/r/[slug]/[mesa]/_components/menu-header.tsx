@@ -10,8 +10,20 @@ export interface MenuHeaderStatus {
 }
 
 /**
- * Menu hero: "Sabor Code" in a script face that writes itself in once, with
- * the restaurant's name under it, small and sober, as the page `<h1>`.
+ * "Raíces, Carnes y Mariscos" → title "Raíces", tagline "Carnes y Mariscos",
+ * like a printed menu's logo. A name without a comma is all title.
+ */
+export function splitRestaurantName(name: string): { title: string; tagline: string | null } {
+  const at = name.indexOf(",");
+  if (at <= 0) return { title: name.trim(), tagline: null };
+  const tagline = name.slice(at + 1).trim();
+  return { title: name.slice(0, at).trim(), tagline: tagline || null };
+}
+
+/**
+ * Menu hero: the restaurant's name in a script face that writes itself in
+ * once (the part after a comma goes under it, small and in capitals), as
+ * the page `<h1>`.
  *
  * Without a cover photo it sits on the cream page itself (the old solid
  * green band is gone); with one, the photo goes under a dark gradient and
@@ -34,6 +46,7 @@ export function MenuHeader({
 }) {
   const cover = restaurant.cover_image_url;
   const line = info === undefined ? restaurant.address : info;
+  const { title, tagline } = splitRestaurantName(restaurant.name);
 
   return (
     <header
@@ -79,11 +92,27 @@ export function MenuHeader({
         )}
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <h1
-            className={cn("sabor-title self-start", cover ? "text-primary-dark-foreground" : "text-primary-dark")}
-          >
-            Sabor Code
-            <span aria-hidden className={cn("sabor-flourish", cover ? "bg-honey" : "bg-honey/80")} />
+          <h1 className="flex flex-col items-start">
+            <span
+              className={cn(
+                "sabor-title",
+                title.length > 16 && "text-[2rem]",
+                cover ? "text-primary-dark-foreground" : "text-primary-dark"
+              )}
+            >
+              {title}
+              <span aria-hidden className={cn("sabor-flourish", cover ? "bg-honey" : "bg-honey/80")} />
+            </span>
+            {tagline && (
+              <span
+                className={cn(
+                  "mt-1 text-caption font-bold uppercase tracking-[0.2em]",
+                  cover ? "text-primary-dark-foreground/85" : "text-muted-foreground"
+                )}
+              >
+                {tagline}
+              </span>
+            )}
           </h1>
           {(status || line) && (
             <p

@@ -5,14 +5,13 @@ import { Bike, Clock, MapPin, ShoppingBag, Store, Tag } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ProductSheet } from "@/app/(public)/r/[slug]/[mesa]/_components/product-sheet";
 import { SuggestionsRow } from "@/app/(public)/r/[slug]/[mesa]/_components/suggestions-row";
-import { useMenuNavigation } from "@/app/(public)/r/[slug]/[mesa]/_components/use-menu-navigation";
+import { MenuSearchResults } from "@/app/(public)/r/[slug]/[mesa]/_components/menu-navigation-ui";
 import {
-  BackToTopButton,
-  MenuNavRoot,
-  MenuSearchResults,
-  MenuSectionList,
-  MenuToolbar,
-} from "@/app/(public)/r/[slug]/[mesa]/_components/menu-navigation-ui";
+  CartaSearchBar,
+  CategoryGrid,
+  CategoryPage,
+  useCartaCategory,
+} from "@/app/(public)/r/[slug]/[mesa]/_components/carta";
 import { useCartQuantities, useMenuSearch } from "@/app/(public)/r/[slug]/[mesa]/_components/use-menu-search";
 import { useLiveMenuCategories } from "@/hooks/use-live-menu";
 import { useCart } from "@/hooks/use-cart";
@@ -88,9 +87,10 @@ export function DigitalMenuApp({
   );
 
   const [query, setQuery] = useState("");
-  // Same navigation as the QR menu: see use-menu-navigation.ts.
+  // Same carta as the QR menu: categories first, then one category. See carta.tsx.
   const categoryIds = useMemo(() => visibleCategories.map((c) => c.id), [visibleCategories]);
-  const nav = useMenuNavigation(categoryIds);
+  const carta = useCartaCategory(categoryIds);
+  const openCategory = carta.openId ? visibleCategories.find((c) => c.id === carta.openId) ?? null : null;
   const promos = useMemo(() => productPromos(visibleCategories, promotions), [visibleCategories, promotions]);
   const suggestions = useMemo(() => getMenuSuggestions(visibleCategories), [visibleCategories]);
 
@@ -138,7 +138,7 @@ export function DigitalMenuApp({
   const minPurchase = delivery?.min_purchase_enabled ? delivery.min_purchase_amount : null;
 
   return (
-    <MenuNavRoot nav={nav} className="flex flex-col gap-5 pb-36">
+    <div className="flex flex-col gap-5 pb-36">
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-3 px-4 pt-4">
         {!accepting && <MenuStateNotice state={digital.state} timeZone={digital.restaurant.timezone} />}
 
@@ -227,29 +227,27 @@ export function DigitalMenuApp({
         )}
       </div>
 
-      <MenuToolbar
-        nav={nav}
-        categories={visibleCategories}
-        query={query}
-        onQueryChange={setQuery}
-        placeholder="Buscar en el menú"
-        searchLabel="Buscar en el menú"
-      />
+      {openCategory ? (
+        <CategoryPage
+          category={openCategory}
+          categories={visibleCategories}
+          pageRef={carta.pageRef}
+          onBack={carta.close}
+          onSwitch={carta.open}
+          onSelectProduct={selectProduct}
+          cartQuantities={cartQuantities}
+          promos={promos}
+        />
+      ) : (
+        <CartaSearchBar query={query} onQueryChange={setQuery} placeholder="Buscar en el menú" label="Buscar en el menú" />
+      )}
 
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+      <div className={cn("mx-auto w-full max-w-3xl flex-col gap-6", openCategory ? "hidden" : "flex")}>
+        {results === null && <CategoryGrid title="El menú" categories={visibleCategories} onOpen={carta.open} />}
         {results === null && (
           <SuggestionsRow suggestions={suggestions} onSelectProduct={selectProduct} onAddCombo={addCombo} />
         )}
-        {results === null ? (
-          <MenuSectionList
-            nav={nav}
-            title="El menú"
-            categories={visibleCategories}
-            onSelectProduct={selectProduct}
-            cartQuantities={cartQuantities}
-            promos={promos}
-          />
-        ) : (
+        {results !== null && (
           <MenuSearchResults
             query={query}
             results={results}
@@ -291,7 +289,6 @@ export function DigitalMenuApp({
         }}
       >
         <div className="relative mx-auto w-full max-w-3xl px-4 pt-3">
-          <BackToTopButton nav={nav} />
           {cart.itemCount > 0 ? (
             <Button
               size="lg"
@@ -318,6 +315,6 @@ export function DigitalMenuApp({
           )}
         </div>
       </div>
-    </MenuNavRoot>
+    </div>
   );
 }

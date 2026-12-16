@@ -7,7 +7,6 @@ import {
   Loader2,
   MessageCircle,
   PencilLine,
-  Plus,
   QrCode,
   Receipt,
   Send,
@@ -43,8 +42,6 @@ export function CartSheet({
   orderingClosed = false,
   restaurantName,
   whatsappPhone,
-  suggestedProducts,
-  onAddSuggestion,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -58,8 +55,6 @@ export function CartSheet({
   orderingClosed?: boolean;
   restaurantName: string;
   whatsappPhone: string | null;
-  suggestedProducts: PublicProduct[];
-  onAddSuggestion: (product: PublicProduct) => void;
 }) {
   const inTable = tableNumber !== null;
 
@@ -97,14 +92,6 @@ export function CartSheet({
           )
         : null,
     [open, whatsappPhone, restaurantName, items, total]
-  );
-
-  const cartProductIds = useMemo(
-    () => new Set(items.map((item) => item.product.id)),
-    [items]
-  );
-  const suggestionsToShow = suggestedProducts.filter(
-    (p) => !cartProductIds.has(p.id)
   );
 
   const itemCount = items.reduce((acc, item) => acc + item.quantity, 0);
@@ -262,41 +249,6 @@ export function CartSheet({
                   ))}
                 </ul>
               </section>
-
-              {suggestionsToShow.length > 0 && (
-                <section aria-labelledby="cart-more" className="flex flex-col gap-2.5">
-                  <h3 id="cart-more" className="font-display px-1 text-body font-bold text-foreground">
-                    Para acompañar
-                  </h3>
-                  <div className="no-scrollbar -mx-4 flex snap-x snap-mandatory scroll-pl-4 gap-3 overflow-x-auto px-4 pb-1">
-                    {suggestionsToShow.slice(0, 8).map((product) => (
-                      <button
-                        key={product.id}
-                        type="button"
-                        onClick={() => onAddSuggestion(product)}
-                        aria-label={`Agregar ${product.name}, ${formatPrice(product.price)}`}
-                        className="group flex w-[112px] shrink-0 snap-start flex-col gap-1.5 text-left"
-                      >
-                        <span className="relative">
-                          <DishThumb product={product} size={112} />
-                          <span
-                            aria-hidden
-                            className="absolute bottom-1.5 right-1.5 flex size-8 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-md transition-transform duration-150 ease-out group-active:scale-90 motion-reduce:transition-none"
-                          >
-                            <Plus className="size-4" strokeWidth={3} />
-                          </span>
-                        </span>
-                        <span className="line-clamp-2 text-body-sm font-semibold leading-snug text-foreground">
-                          {product.name}
-                        </span>
-                        <span className="font-display text-body-sm font-bold tabular-nums text-wine">
-                          {formatPrice(product.price)}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </section>
-              )}
 
               {/* Clearing the cart: an inline confirmation in place, not a
                   dialog over the sheet. */}

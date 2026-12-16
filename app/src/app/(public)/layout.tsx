@@ -1,7 +1,7 @@
 import { Dancing_Script } from "next/font/google";
 
 /**
- * Script face for the "Sabor Code" title of the customer menu. Loaded here,
+ * Script face for the restaurant-name title of the customer menu. Loaded here,
  * not in the root layout, so staff screens never download it. Latin subset,
  * `swap` and the metric-adjusted fallback keep it off the critical path and
  * avoid a layout shift when it arrives.

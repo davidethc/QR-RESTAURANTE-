@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Armchair, BellRing, Clock, History, LayoutGrid, Map as MapIcon, MousePointerClick, Settings, Users, Wallet } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { StatusMetric } from "@/components/shared/status-strip";
@@ -41,6 +42,7 @@ export function TablesWorkspace({
   manage: React.ReactNode;
 }) {
   const isWide = useMediaQuery("(min-width: 1024px)");
+  const router = useRouter();
   const [zoneId, setZoneId] = useState(zones[0]?.id ?? "");
   const [layout, setLayout] = useState<Layout>("grid");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -88,6 +90,21 @@ export function TablesWorkspace({
   const attention = all.filter((t) => t.waiterRequested || t.billRequested || t.pendingApproval > 0).length;
 
   function select(id: string) {
+    // A free table with nothing pending: straight to the carta. The panel
+    // (consumption, bill, QR requests) is for tables that already have
+    // something going on.
+    const table = all.find((t) => t.id === id);
+    if (
+      canServeTable &&
+      table &&
+      !occupiedOf(table) &&
+      table.pendingApproval === 0 &&
+      !table.waiterRequested &&
+      !table.billRequested
+    ) {
+      router.push(`/tables/${id}/order`);
+      return;
+    }
     setSelectedId(id);
     if (!isWide) setSheetOpen(true);
   }

@@ -38,7 +38,7 @@ import { notify } from "@/lib/notifications";
 import { cn, formatPrice, normalizeText } from "@/lib/utils";
 import { fromPrice, modifiersPrice } from "@/lib/order-lines";
 import { productPromoBadge, roundCents } from "@/lib/promotions";
-import { getCategoryIcon } from "@/lib/category-icons";
+import { CategoryGlyph, DishMark } from "@/components/menu/dish-icon";
 import { useStaffCart } from "@/hooks/use-staff-cart";
 import { useIdempotencyKey } from "@/hooks/use-idempotency-key";
 import { useMediaQuery } from "@/hooks/use-media-query";
@@ -144,6 +144,10 @@ export function StaffOrderBuilder({
     [available, top]
   );
   const activeCategory = category ?? rail[0]?.id ?? null;
+  const categoryNameOf = useMemo(
+    () => new Map(available.flatMap((c) => c.products.map((p) => [p.id, c.name] as const))),
+    [available]
+  );
   const results = useMemo(() => {
     const term = normalizeText(query.trim());
     if (!term) return null;
@@ -472,7 +476,7 @@ export function StaffOrderBuilder({
                         {c.id === TOP ? (
                           <Flame className="size-4 shrink-0" aria-hidden />
                         ) : (
-                          <span aria-hidden className="text-lead leading-none">{getCategoryIcon(c.name)}</span>
+                          <CategoryGlyph name={c.name} className="size-5 shrink-0" />
                         )}
                         <span className="whitespace-nowrap lg:truncate lg:whitespace-normal">{c.name}</span>
                       </button>
@@ -527,7 +531,10 @@ export function StaffOrderBuilder({
                             pulse === p.id && "scale-[0.97]"
                           )}
                         >
-                          <span className="line-clamp-3 text-body font-semibold leading-snug text-foreground">{p.name}</span>
+                          <span className="flex items-start gap-2.5">
+                            <DishMark size="sm" name={p.name} category={categoryNameOf.get(p.id) ?? ""} />
+                            <span className="line-clamp-3 min-w-0 text-body font-semibold leading-snug text-foreground">{p.name}</span>
+                          </span>
                           {badge && (
                             <span className="flex flex-wrap gap-1">
                               {badge.labels.map((l) => (
