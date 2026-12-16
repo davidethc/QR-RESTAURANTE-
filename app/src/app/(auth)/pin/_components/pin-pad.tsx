@@ -1,5 +1,6 @@
 "use client";
 
+import { APP_NAME, initialOf } from "@/lib/brand";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -83,11 +84,11 @@ export function PinPad({
       <div className="w-full max-w-[380px] overflow-hidden rounded-2xl border border-border bg-card shadow-md">
         <div className="flex items-center gap-3.5 border-b border-border px-5 py-4">
           <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-foreground text-title font-bold text-background">
-            M
+            {initialOf(restaurantName ?? APP_NAME)}
           </span>
           <div className="min-w-0">
             <h1 className="truncate text-title font-bold leading-tight text-foreground">
-              {restaurantName ?? "Monky"}
+              {restaurantName ?? APP_NAME}
             </h1>
             {deviceName && (
               <p className="mt-0.5 flex items-center gap-1.5 truncate text-body-sm text-muted-foreground">
