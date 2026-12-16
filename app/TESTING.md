@@ -2568,3 +2568,38 @@ Ronda en navegador (Playwright, Chromium) sobre `integracion/s3` (build de produ
 | Admin pulsa "Comanda lista" y espera 8 s | Pedido `DELIVERED`, ticket `completed`, cuenta `CLOSED`, mesa `AVAILABLE`; la pantalla de cocina queda vacía |
 
 **Pendiente:** `e2e/kitchen/kitchen-kds.spec.ts` ya estaba desactualizado desde #93. Supone que cocina marca lista y que la comanda se devuelve desde el historial.
+
+## 2026-12-16 — Auditoría de rapidez e impresión (Raíces, dominio real)
+
+Se probó en `raices.strawhatcode.com`, servido por el túnel de Cloudflare, con tres navegadores a la vez (mesero en celular, TV de cocina, administrador en caja) y Playwright. Los tiempos se midieron desde el Ecuador.
+
+**Antes de los cambios:**
+- El servidor consultaba a Supabase saliendo a internet y volviendo por el túnel: unos 25–80 ms por consulta.
+- Con ese camino, el login del administrador tardó una vez 18–21 s, porque el DNS del servidor (de Hostinger) no encontraba `api-raices`.
+- Imprimir una comanda abría una pestaña nueva: 2–2,8 s antes de que apareciera el diálogo.
+- Cobrar una mesa costaba 4 toques como mínimo: Mesa → Cobrar → Continuar → Cobrar.
+- Al abrir cualquier pantalla aparecía "Sin conexión — reintentando…" durante 1–2 s.
+- La búsqueda de productos mostraba dos botones para borrar el texto.
+
+**Después** (`SUPABASE_INTERNAL_URL=http://supabase-envoy:8000` en el servidor):
+
+| Medición | Resultado |
+|---|---|
+| Login → pantalla del rol | 0,9–1,2 s para los tres roles |
+| Cambiar de pantalla desde el menú | 50–140 ms |
+| Mesero: tocar mesa libre → pantalla de pedido | 2 toques, 1,2–1,7 s |
+| Mesero: pedido de 2 productos enviado | 6 toques en total |
+| Comanda en la TV de cocina | 0,8–0,9 s |
+| Aviso "Nueva comanda · Mesa X" en Caja (sonido y botón Imprimir) | ~1 s |
+| "Imprimir" desde el aviso → diálogo de impresión | ~0,3 s, sin pestaña nueva |
+| La tarjeta pasa a "Reimprimir" | sí |
+| "Imprimir al llegar: Sí" → sale sola | 0,75–0,87 s; con dos pestañas abiertas sale una sola vez |
+| Cobro: Mesa → Cobrar → Cobrar | 3 clics; confirma en ~0,2 s |
+| Comanda lista → sale de la TV | ~5 s (los 5 s de "Deshacer") |
+| Mesa libre para el mesero | sí |
+| Cocina | Único botón: "Pantalla completa" |
+| Indicador al cargar | "conectando…" en gris, luego "en vivo"; nunca "Sin conexión" |
+
+**Comanda en papel:** PDF de 80 mm con fondo blanco: una sola copia, letra grande, con mesa, pedido, hora, quién la tomó y productos.
+
+**Datos:** los pedidos de prueba se borraron. Antes se guardó el respaldo `respaldos/raices-antes-de-limpiar-auditoria.dump`.
