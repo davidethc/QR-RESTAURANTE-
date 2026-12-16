@@ -1,20 +1,24 @@
 import { expect, test } from "@playwright/test";
 import { credentialsFor, missingCredentialsReason, newSession, type QaRole } from "../support/qa";
 
-// Sidebar links per role, derived from lib/permissions.ts (read-only checks, no data is touched).
+// Sidebar links per role, derived from lib/permissions.ts and _components/nav-links.ts
+// (read-only checks, no data is touched). "Reportes" opens from Ventas and
+// "Historial de seguridad" from Configuración, so neither is in the menu.
 const ALL_LINKS = [
-  "Hoy", "Pedidos", "Cocina", "Mesas", "Caja", "Disponibilidad",
-  "Ventas", "Carta", "Reportes", "Personal", "Historial de seguridad", "Configuración",
+  "Caja", "Mesas", "Cocina", "Pedidos", "Disponibilidad",
+  "Hoy", "Ventas", "Carta", "Personal", "Configuración",
 ];
+const NOT_IN_MENU = ["Reportes", "Historial de seguridad"];
 
 const visibleLinks: Record<QaRole, string[]> = {
   owner: ALL_LINKS,
-  waiter: ["Hoy", "Pedidos", "Mesas", "Disponibilidad"],
-  kitchen: ["Hoy", "Cocina", "Disponibilidad"],
+  waiter: ["Mesas"],
+  kitchen: ["Cocina"],
 };
 
 const landing: Record<QaRole, RegExp> = {
-  owner: /\/today$/,
+  // Caja when the restaurant uses billing; Hoy otherwise.
+  owner: /\/(cash|today)/,
   waiter: /\/tables/,
   kitchen: /\/kitchen/,
 };
@@ -33,7 +37,7 @@ test.describe("Roles: landing, guards and navigation (monky-qa)", () => {
         // (see RESULTS.md, finding F1); reload the landing page so the nav assertions start from a settled page.
         await page.goto(page.url());
         const nav = page.getByRole("navigation");
-        for (const label of ALL_LINKS) {
+        for (const label of [...ALL_LINKS, ...NOT_IN_MENU]) {
           const link = nav.getByRole("link", { name: new RegExp(`^${label}( \\d+.*)?$`) });
           if (visibleLinks[role].includes(label)) {
             await expect(link, `${role} should see "${label}"`).toBeVisible(SLOW);
@@ -54,23 +58,22 @@ test.describe("Roles: landing, guards and navigation (monky-qa)", () => {
       for (const path of ["/reports", "/security"]) {
         await page.goto(path);
         await expect(page).not.toHaveURL(new RegExp(path), SLOW);
-        await expect(page).toHaveURL(/\/(tables|orders|today)/, SLOW);
+        await expect(page).toHaveURL(/\/tables/, SLOW);
       }
     } finally {
       await context.close();
     }
   });
 
-  test("kitchen is bounced from /orders to /kitchen and from /reports and /security to /today", async ({ browser }) => {
+  test("kitchen is bounced from /orders, /reports and /security to /kitchen", async ({ browser }) => {
     test.skip(!credentialsFor("kitchen"), missingCredentialsReason("kitchen"));
     const { context, page } = await newSession(browser, "kitchen");
     try {
       await page.goto("/orders");
       await expect(page).toHaveURL(/\/kitchen/, SLOW);
-      // Kitchen has the "home" permission, so blocked business routes fall back to /today (lib/permissions.ts).
       for (const path of ["/reports", "/security"]) {
         await page.goto(path);
-        await expect(page).toHaveURL(/\/today/, SLOW);
+        await expect(page).toHaveURL(/\/kitchen/, SLOW);
         await expect(page).not.toHaveURL(new RegExp(path), SLOW);
       }
     } finally {

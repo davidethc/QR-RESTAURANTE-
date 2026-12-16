@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronRight, Globe, Printer } from "lucide-react";
+import { ChevronRight, Globe, Printer, ShieldCheck } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { posPressable, toneBar, toneSoft, type PosTone } from "@/components/shared/pos-tone";
 import { cn } from "@/lib/utils";
@@ -12,7 +12,15 @@ const MENU_STATUS: Record<DigitalMenuStatus, { label: string; tone: PosTone }> =
 };
 
 /** Entry points to the settings screens that live on their own page. */
-export function SettingsLinkCards({ menuStatus, className }: { menuStatus: DigitalMenuStatus | null; className?: string }) {
+export function SettingsLinkCards({
+  menuStatus,
+  showSecurity = false,
+  className,
+}: {
+  menuStatus: DigitalMenuStatus | null;
+  showSecurity?: boolean;
+  className?: string;
+}) {
   const status = menuStatus ? MENU_STATUS[menuStatus] : null;
   return (
     <nav aria-label="Más ajustes" className={cn("grid gap-3 sm:grid-cols-2", className)}>
@@ -31,6 +39,15 @@ export function SettingsLinkCards({ menuStatus, className }: { menuStatus: Digit
         title="Impresión"
         help="Tickets del cliente y de cocina: encabezado, pie y tamaño de letra."
       />
+      {showSecurity && (
+        <LinkCard
+          href="/security"
+          icon={ShieldCheck}
+          tone="neutral"
+          title="Historial de seguridad"
+          help="Pedidos cancelados, cuentas y pagos anulados, descuentos y movimientos de caja."
+        />
+      )}
     </nav>
   );
 }

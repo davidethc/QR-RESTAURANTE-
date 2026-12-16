@@ -1,6 +1,7 @@
 import { requireRouteAccess } from "@/lib/auth/require-route-access";
 import type { Metadata } from "next";
 import { connection } from "next/server";
+import { redirect } from "next/navigation";
 import {
   Bell,
   BellRing,
@@ -31,7 +32,7 @@ import { getAvailabilityItems, type AvailabilityItem } from "@/lib/queries/avail
 import { getHomeDashboard } from "@/lib/queries/home-dashboard";
 import { getReportsTimezoneSettings } from "@/lib/queries/reports";
 import { parseDashboardRange } from "@/lib/home-dashboard";
-import { canAccessRoute, canHandleMoney, hasPermission, isManager } from "@/lib/permissions";
+import { canAccessRoute, canHandleMoney, getEntryPath, hasPermission, isManager } from "@/lib/permissions";
 import { formatPrice } from "@/lib/utils";
 import { AttentionRow, QuickAction, TodaySection } from "./_components/today-blocks";
 import { TodayNewOrder } from "./_components/today-new-order";
@@ -52,23 +53,29 @@ export const metadata: Metadata = { title: "Hoy" };
 export default async function TodayPage({
   searchParams,
 }: {
-  searchParams: Promise<{ preset?: string; from?: string; to?: string }>;
+  searchParams: Promise<{ preset?: string; from?: string; to?: string; entrada?: string }>;
 }) {
   await connection();
   const session = await getMyRestaurant();
   requireRouteAccess(session, "/today");
 
   const restaurantId = session.restaurant.id;
+  const [params, settings] = await Promise.all([searchParams, getRestaurantSettings(restaurantId)]);
+  // Recién iniciada la sesión (login o PIN): cada quien a la pantalla donde trabaja.
+  if (params.entrada !== undefined) {
+    const entry = getEntryPath(session, settings.billing_enabled);
+    if (entry !== "/today") redirect(entry);
+  }
+
   const canDashboard = hasPermission(session, "reports.view");
-  const [summary, settings, sales, availability, tzSettings] = await Promise.all([
+  const [summary, sales, availability, tzSettings] = await Promise.all([
     getDashboardSummary(restaurantId),
-    getRestaurantSettings(restaurantId),
     hasPermission(session, "sales.view") ? getSalesReport(restaurantId, 1) : Promise.resolve(null),
     getAvailabilityItems(restaurantId).catch((): AvailabilityItem[] => []),
     canDashboard ? getReportsTimezoneSettings(restaurantId) : Promise.resolve(null),
   ]);
   const dashboardRange = tzSettings
-    ? parseDashboardRange(await searchParams, tzSettings.timezone, tzSettings.business_day_cutoff)
+    ? parseDashboardRange(params, tzSettings.timezone, tzSettings.business_day_cutoff)
     : null;
   // A failing dashboard must not take the operational part of Hoy down with it.
   const dashboard = dashboardRange
