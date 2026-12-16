@@ -117,7 +117,7 @@ export async function chargeAndRelease(page: Page): Promise<void> {
   const done = sheet.getByRole("button", { name: /^(Listo|Cerrar cuenta y liberar)$/ });
   const next = sheet.getByRole("button", { name: /^(Cobrar|Continuar)\s*[·$]/ });
   const cash = sheet.getByText("Efectivo", { exact: true }).first();
-  const paid = sheet.getByRole("link", { name: /Imprimir ticket/ });
+  const paid = sheet.getByRole("link", { name: /Imprimir nota de venta/ });
   // isEnabled() waits for the element, so guard with count() to keep polling instant.
   const canNext = async () => (await next.count()) > 0 && (await next.first().isEnabled());
   for (let i = 0; i < 8; i++) {

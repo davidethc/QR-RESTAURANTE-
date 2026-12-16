@@ -9,11 +9,12 @@ import { OfflineBanner } from "@/components/shared/offline-banner";
 import { StatusMetric, StatusPill, StatusStrip } from "@/components/shared/status-strip";
 import { useNow } from "@/components/shared/clock";
 import { useLiveActions, useLiveEvents } from "@/app/(dashboard)/_components/staff-live-provider";
+import { useDeferredDelivery } from "@/hooks/use-deferred-delivery";
 import { useFullscreen } from "@/hooks/use-fullscreen";
 import { completeTicket, setKdsSettings } from "@/lib/actions/kds";
 import { readKitchenTickets } from "@/lib/queries/staff-client";
 import { notify } from "@/lib/notifications";
-import { countPendingTickets, pendingLabel, timerTone, type KdsThresholds, type KitchenTicket, type KitchenTicketsPayload } from "@/lib/kds";
+import { countPendingTickets, pendingLabel, serviceLabel, timerTone, type KdsThresholds, type KitchenTicket, type KitchenTicketsPayload } from "@/lib/kds";
 import { KdsTicketCard, TIMER_META } from "./kds-ticket-card";
 import { KdsSettings } from "./kds-settings";
 
@@ -51,8 +52,10 @@ function KitchenMetrics({ tickets, thresholds }: { tickets: KitchenTicket[]; thr
 
 /**
  * Tablero de cocina por COMANDAS (tickets), en orden de llegada: la más
- * vieja arriba a la izquierda. Cocina solo mira; el administrador (en caja)
- * puede imprimirla y marcarla lista, y entonces sale del tablero.
+ * vieja arriba a la izquierda. Cocina solo mira, sin botones (solo pantalla
+ * completa). El administrador (en caja) la imprime y la marca lista en un
+ * solo paso: sale del tablero y, si era la última del pedido, el pedido
+ * queda entregado. Se confirma a los pocos segundos, con "Deshacer".
  */
 export function KitchenBoard({
   restaurantId,
@@ -91,6 +94,10 @@ export function KitchenBoard({
   }, [refetch]);
 
   const { afterMutation } = useLiveActions();
+  const { pendingIds, scheduleDelivery } = useDeferredDelivery(async () => {
+    await refetch();
+    afterMutation();
+  }, completeTicket);
 
   if (!data.kds_enabled) {
     return (
@@ -128,15 +135,11 @@ export function KitchenBoard({
     );
   }
 
-  const count = countPendingTickets(data.tickets);
+  const tickets = data.tickets.filter((t) => !pendingIds.has(t.ticket_id));
+  const count = countPendingTickets(tickets);
 
-  async function markReady(id: string) {
-    const previous = data;
-    setData((d) => ({ ...d, tickets: d.tickets.filter((t) => t.ticket_id !== id) }));
-    const r = await completeTicket(id);
-    if (!r.ok) setData(previous);
-    else afterMutation();
-    return r;
+  function markReady(ticket: KitchenTicket) {
+    scheduleDelivery(ticket.ticket_id, `Comanda lista · ${serviceLabel(ticket)}`);
   }
 
   return (
@@ -151,17 +154,19 @@ export function KitchenBoard({
             detail={count > 0 ? pendingLabel(count) : "Todo al día"}
           />
         }
-        metrics={<KitchenMetrics tickets={data.tickets} thresholds={data.thresholds} />}
+        metrics={<KitchenMetrics tickets={tickets} thresholds={data.thresholds} />}
         actions={
           <>
             {canManage && (
               <KdsSettings.Trigger open={settingsOpen} onToggle={() => setSettingsOpen((v) => !v)} />
             )}
-            <Button asChild variant="outline" className="min-h-12 px-4">
-              <Link href="/kitchen/history">
-                <History aria-hidden className="size-4" /> Historial
-              </Link>
-            </Button>
+            {canManage && (
+              <Button asChild variant="outline" className="min-h-12 px-4">
+                <Link href="/kitchen/history">
+                  <History aria-hidden className="size-4" /> Historial
+                </Link>
+              </Button>
+            )}
             {fs.supported && (
               <Button
                 variant="outline"
@@ -196,29 +201,32 @@ export function KitchenBoard({
           className="mb-4"
           message="Las comandas nuevas no están llegando. Aparecen solas al volver la red."
         />
-        {data.tickets.length === 0 ? (
+        {tickets.length === 0 ? (
           <div className="rounded-card border border-border bg-card shadow-sm">
             <EmptyState
               icon={ChefHat}
               title="Nada por preparar"
               description="Las comandas aparecen aquí apenas el mesero o el menú digital las envían."
               action={
-                <Button asChild variant="outline" className="min-h-12 px-4">
-                  <Link href="/kitchen/history">
-                    <History aria-hidden className="size-4" /> Ver comandas listas
-                  </Link>
-                </Button>
+                canManage ? (
+                  <Button asChild variant="outline" className="min-h-12 px-4">
+                    <Link href="/kitchen/history">
+                      <History aria-hidden className="size-4" /> Ver comandas listas
+                    </Link>
+                  </Button>
+                ) : undefined
               }
             />
           </div>
         ) : (
           <ol aria-label="Comandas por preparar, la más antigua primero" className="grid items-start gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,19.5rem),1fr))]">
-            {data.tickets.map((t) => (
+            {tickets.map((t) => (
               <li key={t.ticket_id} className="contents">
                 <KdsTicketCard
                   ticket={t}
                   thresholds={data.thresholds}
                   mode="pending"
+                  canPrint={canManage}
                   onReady={canManage ? markReady : undefined}
                 />
               </li>

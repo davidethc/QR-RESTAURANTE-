@@ -67,9 +67,15 @@ export function TicketsDetail({
 
   function setReady(ticketId: string, ready: boolean) {
     startMarking(async () => {
-      const r = ready ? await completeTicket(ticketId) : await returnTicketToPreparation(ticketId);
-      if (!r.ok) return notify.error(r.error);
-      notify.success(ready ? "Comanda lista: ya no aparece en cocina" : "La comanda volvió a cocina");
+      if (ready) {
+        const r = await completeTicket(ticketId);
+        if (!r.ok) return notify.error(r.error);
+        notify.success(r.data.delivered ? "Comanda lista: pedido entregado" : "Comanda lista: ya no aparece en cocina");
+      } else {
+        const r = await returnTicketToPreparation(ticketId);
+        if (!r.ok) return notify.error(r.error);
+        notify.success("La comanda volvió a cocina");
+      }
       router.refresh();
     });
   }

@@ -54,7 +54,7 @@ export function KitchenHistory({
             <EmptyState
               icon={History}
               title="Sin comandas listas"
-              description="Aquí aparecen las comandas que el mesero marca como listas."
+              description="Aquí aparecen las comandas que el administrador marca como listas."
               action={
                 <Button asChild variant="outline" className="min-h-12 px-4">
                   <Link href="/kitchen"><ArrowLeft aria-hidden className="size-4" /> Volver a cocina</Link>
@@ -70,6 +70,7 @@ export function KitchenHistory({
                   ticket={t}
                   thresholds={data.thresholds}
                   mode="completed"
+                  canPrint
                 />
               </li>
             ))}

@@ -1,8 +1,10 @@
 import { requireRouteAccess } from "@/lib/auth/require-route-access";
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { getMyRestaurant } from "@/lib/queries/staff";
 import { getKitchenTickets } from "@/lib/queries/kds";
+import { isManager } from "@/lib/permissions";
 import { getPrintingSettings } from "@/lib/actions/printing";
 import { KitchenPrintTicket } from "@/components/print/kitchen-ticket";
 import { PrintButton } from "@/components/print/print-button";
@@ -26,6 +28,8 @@ export default async function KitchenPrintPage({
 
   const session = await getMyRestaurant();
   requireRouteAccess(session, "/kitchen");
+  // Solo el administrador imprime la comanda (impresora en caja).
+  if (!isManager(session)) redirect("/kitchen");
 
   const [pending, completed, settings] = await Promise.all([
     getKitchenTickets(session.restaurant.id, "pending", 50),
