@@ -14,7 +14,7 @@ import { useTableStatus } from "./table-status-provider";
 import { useLiveMenuCategories } from "@/hooks/use-live-menu";
 import { useCart } from "@/hooks/use-cart";
 import { notify } from "@/lib/notifications";
-import { getMenuSuggestions, flattenSuggestions } from "@/lib/suggestions";
+import { getMenuSuggestions } from "@/lib/suggestions";
 import { buildWhatsappUrl } from "@/lib/whatsapp";
 import { cn, formatPrice } from "@/lib/utils";
 import { needsChoice } from "@/lib/order-lines";
@@ -68,10 +68,6 @@ export function MenuBrowser({
   // marcó nada como Destacado, se arman combos plato+bebida ordenados
   // de más barato a más caro — ver lib/suggestions.ts.
   const suggestions = useMemo(() => getMenuSuggestions(categories), [categories]);
-  const suggestedProducts = useMemo(
-    () => flattenSuggestions(suggestions),
-    [suggestions]
-  );
 
   const results = useMenuSearch(categories, query);
 
@@ -177,16 +173,6 @@ export function MenuBrowser({
         orderingClosed={!canOrder}
         restaurantName={restaurantName}
         whatsappPhone={whatsappPhone}
-        suggestedProducts={suggestedProducts}
-        onAddSuggestion={(product) => {
-          if (needsChoice(productDetails[product.id])) {
-            setCartOpen(false);
-            setSelectedProduct(product);
-            return;
-          }
-          cart.addItem(product, 1, "");
-          notify.itemAdded(product.name);
-        }}
       />
 
       {/* Native-app action bar: lifted over the content with its own
