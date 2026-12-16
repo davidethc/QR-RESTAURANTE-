@@ -52,6 +52,8 @@ export interface TicketBill {
   bill_number: number;
   status: string;
   place_label: string;
+  /** Cliente de la nota de venta; null = consumidor final. */
+  customer?: { name: string; tax_id: string | null } | null;
   /** ISO timestamp shown on the ticket. */
   timestamp: string;
   lines: TicketLine[];

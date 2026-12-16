@@ -13,6 +13,7 @@ import { getPublicMenu } from "@/lib/queries/menu";
 import {
   getActiveOrderForTable,
   getStaffProductDetails,
+  getTableCustomerName,
 } from "@/lib/queries/staff-catalog";
 
 // Igual que el resto del panel: fuera del alcance de la migración a
@@ -50,11 +51,12 @@ export default async function TakeOrderPage({
   if (!table || table.restaurant_id !== session.restaurant.id) notFound();
   if (table.status === "INACTIVE") notFound();
 
-  const [menu, topProducts, details, order] = await Promise.all([
+  const [menu, topProducts, details, order, customerName] = await Promise.all([
     getPublicMenu(session.restaurant.slug),
     getTopProducts(session.restaurant.id),
     getStaffProductDetails(session.restaurant.id),
     getActiveOrderForTable(table.id),
+    getTableCustomerName(table.id),
   ]);
 
   const tableLabel = table.name ?? `Mesa ${table.number}`;
@@ -68,6 +70,7 @@ export default async function TakeOrderPage({
         tableId={table.id}
         orderId={order?.id ?? null}
         tableLabel={tableLabel}
+        customerName={customerName}
         tickets={order?.tickets ?? []}
         reopenSessionId={order?.billRequested ? order.tableSessionId : null}
         initialView={vista === "enviado" ? "sent" : "menu"}

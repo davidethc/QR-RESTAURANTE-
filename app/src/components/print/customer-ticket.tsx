@@ -55,6 +55,13 @@ export function CustomerTicket({ settings, bill, framed = true }: { settings: He
 
       <Dashed />
 
+      <div className="flex flex-col gap-[0.2em]">
+        <p>Cliente: {bill.customer?.name ?? "Consumidor final"}</p>
+        {bill.customer?.tax_id && <p>C.I./RUC: {bill.customer.tax_id}</p>}
+      </div>
+
+      <Dashed />
+
       <div className="flex flex-col gap-[0.35em]">
         {bill.lines.length === 0 && <p>Sin ítems facturables.</p>}
         {bill.lines.map((line) => (

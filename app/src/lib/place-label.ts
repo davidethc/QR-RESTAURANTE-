@@ -22,3 +22,13 @@ export function placeLabel(
   }
   return `Mesa ${tableNumber}`;
 }
+
+/**
+ * "Mesa 4 · Ana" cuando el mesero puso a nombre de quién va la mesa. El
+ * lugar de una venta para llevar ya trae el nombre: no se repite.
+ */
+export function placeWithName(place: { place_label: string; table_kind: TableKind; customer_label: string | null }): string {
+  const name = place.customer_label?.trim();
+  if (!name || place.table_kind === TABLE_KIND.COUNTER) return place.place_label;
+  return `${place.place_label} · ${name}`;
+}

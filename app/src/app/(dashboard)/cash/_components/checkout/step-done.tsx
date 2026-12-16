@@ -10,6 +10,7 @@ import type { Bill, BillPaymentContext } from "@/types/billing";
 import { ChargeTicket } from "../charge-ticket";
 import { PaymentsBlock } from "../payments-block";
 import { BillTotals, DeliveredRow } from "./bill-totals";
+import { CustomerPicker } from "@/components/customers/customer-picker";
 import { KitchenNotice } from "./kitchen-notice";
 import { StepFooter } from "./step-footer";
 
@@ -37,6 +38,7 @@ export function StepDone({
   onCloseBill,
   onNextPerson,
   onFinish,
+  onBillChange,
 }: {
   bill: Bill;
   context: BillPaymentContext | null;
@@ -46,6 +48,8 @@ export function StepDone({
   onCloseBill: () => void;
   onNextPerson: () => void;
   onFinish: () => void;
+  /** Solo el administrador: poner la nota de venta a nombre de un cliente. */
+  onBillChange?: (bill: Bill) => void;
 }) {
   const closed = bill.status === "CLOSED";
   const paid = bill.status === "PAID";
@@ -137,6 +141,7 @@ export function StepDone({
           </div>
           {change}
           {!bill.can_close && <KitchenNotice />}
+          {onBillChange && <CustomerPicker bill={bill} onBillChange={onBillChange} />}
           <section aria-labelledby="done-products" className="flex flex-col gap-2">
             <h3 id="done-products" className="text-body font-semibold text-foreground">
               Productos del pedido
@@ -171,6 +176,8 @@ export function StepDone({
 
         <div className="flex w-full max-w-md flex-col gap-4 text-left">
           {change}
+
+          {closed && onBillChange && <CustomerPicker bill={bill} onBillChange={onBillChange} />}
 
           {closed && (
             <>

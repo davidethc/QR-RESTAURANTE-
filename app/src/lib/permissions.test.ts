@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ROLE_PERMISSIONS, canAccessRoute, canHandleMoney, filterAllowedLinks, getEntryPath, getLandingPath, getRoles, getRouteRedirect, hasPermission, isManager, type Permission, type PermissionRole } from "./permissions";
 
 const screens: Permission[] = ["home", "pos", "tables", "kitchen", "menu.manage", "cash.manage", "availability.edit", "digitalMenu.view", "printing.manage", "branch.edit", "orders.attend"];
-const PANEL = ["/today", "/orders", "/tables", "/kitchen", "/menu", "/availability", "/cash", "/sales", "/reports", "/staff", "/settings", "/settings/printing", "/settings/menu-digital", "/security"];
+const PANEL = ["/today", "/orders", "/tables", "/kitchen", "/menu", "/availability", "/cash", "/sales", "/customers", "/reports", "/staff", "/settings", "/settings/printing", "/settings/menu-digital", "/security"];
 
 describe("tres roles: administrador, mesero y cocina", () => {
   it.each(["OWNER", "ADMIN"])("%s lo hace todo, caja incluida", (role) => {

@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { callUntypedRpc } from "@/lib/supabase/untyped-rpc";
 import { createClient } from "@/lib/supabase/server";
 import { getTableSession } from "@/lib/session";
 import { dbFailure } from "@/lib/db-errors";
@@ -254,6 +255,17 @@ export async function addTicket(
   if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) };
 
   const supabase = await createClient();
+
+  // Primero el nombre: así la comanda ya nace con "a nombre de" (la cocina
+  // lo lee de la sesión de la mesa).
+  if (parsed.data.customerName !== undefined && parsed.data.tableId) {
+    const named = await callUntypedRpc(supabase, "set_table_customer_name", {
+      p_table_id: parsed.data.tableId,
+      p_name: parsed.data.customerName,
+    });
+    if (named.error) return dbFailure(named.error, "setTableCustomerName");
+  }
+
   const { data, error } = await supabase.rpc("add_ticket", {
     p_order_id: parsed.data.orderId as string,
     p_items: toRpcItems(parsed.data.items),

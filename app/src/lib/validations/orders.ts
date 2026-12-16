@@ -84,9 +84,14 @@ export const addTicketSchema = z
     tableId: z.uuid({ message: "Mesa inválida." }).optional(),
     items: orderBase.items,
     requestId: z.uuid({ message: "Solicitud inválida. Intenta de nuevo." }),
+    /** "A nombre de" de la mesa; undefined = no cambia. */
+    customerName: z.string().trim().max(40, { message: "El nombre admite hasta 40 letras." }).optional(),
   })
   .refine((v) => v.orderId !== null || v.tableId !== undefined, {
     message: "Indica el pedido o la mesa.",
+  })
+  .refine((v) => v.customerName === undefined || v.tableId !== undefined, {
+    message: "Indica la mesa.",
   });
 
 export const cancelOrderItemSchema = z.object({
