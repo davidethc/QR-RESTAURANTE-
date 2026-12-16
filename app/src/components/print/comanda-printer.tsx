@@ -40,6 +40,7 @@ export function useComandaPrinter(): ComandaPrinterValue | null {
 /** Varias pestañas del panel abiertas: solo la primera avisa o imprime. */
 const CLAIM_CHANNEL = "monky-comandas";
 const NOTICE_MS = 30_000;
+const BACKGROUND_TAB_DELAY_MS = 600;
 const FALLBACK_SETTINGS = { fontSize: "normal" as PrintFontSize, timeZone: "America/Guayaquil" };
 
 /**
@@ -138,7 +139,8 @@ export function ComandaPrinter({
     };
   }, [enabled]);
 
-  const announce = useCallback(
+  /** Avisa de la comanda (y la imprime si este equipo imprime al llegar). */
+  const act = useCallback(
     (ticket: KitchenTicket) => {
       if (claimed.current.has(ticket.ticket_id) || printedRef.current.has(ticket.ticket_id)) return;
       claimed.current.add(ticket.ticket_id);
@@ -159,6 +161,16 @@ export function ComandaPrinter({
       });
     },
     [print]
+  );
+
+  const announce = useCallback(
+    (ticket: KitchenTicket) => {
+      // Con varias pestañas abiertas, gana la que se está mirando: las de
+      // fondo esperan un poco y solo actúan si nadie más lo hizo.
+      if (document.visibilityState === "visible") act(ticket);
+      else window.setTimeout(() => act(ticket), BACKGROUND_TAB_DELAY_MS);
+    },
+    [act]
   );
 
   const check = useCallback(async () => {
