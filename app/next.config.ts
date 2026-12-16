@@ -30,6 +30,10 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // Servidor propio (Docker, ver Dockerfile): copia en .next/standalone solo
+  // lo que la app necesita para correr con `node server.js`. En Vercel no se
+  // activa.
+  ...(process.env.NEXT_OUTPUT_STANDALONE === "1" ? { output: "standalone" as const } : {}),
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
