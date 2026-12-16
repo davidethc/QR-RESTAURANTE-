@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { refreshPublicMenuTag } from "@/lib/public-menu-tag";
 import { createClient } from "@/lib/supabase/server";
+import { publicStorageUrl } from "@/lib/supabase/config";
 import { dbFailure } from "@/lib/db-errors";
 import { billingSettingsSchema, restaurantSettingsSchema } from "@/lib/validations/restaurant";
 import type { ActionResult } from "@/types/actions";
@@ -72,9 +73,7 @@ export async function uploadRestaurantLogo(
 
   if (uploadError) return dbFailure(uploadError, "uploadRestaurantLogo");
 
-  const {
-    data: { publicUrl },
-  } = supabase.storage.from("product-images").getPublicUrl(path);
+  const publicUrl = publicStorageUrl("product-images", path);
 
   const { data: updated, error: updateError } = await supabase
     .from("restaurants")

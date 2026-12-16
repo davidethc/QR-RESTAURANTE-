@@ -1,5 +1,6 @@
 import "server-only";
 import { createClient } from "@supabase/supabase-js";
+import { serverSupabaseUrl } from "./config";
 
 /**
  * Cliente con la llave secreta: salta RLS y administra cuentas de acceso.
@@ -11,7 +12,7 @@ export function createAdminClient() {
   const key = process.env.SUPABASE_SECRET_KEY;
   if (!key) return null;
 
-  return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, key, {
+  return createClient(serverSupabaseUrl(), key, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 }

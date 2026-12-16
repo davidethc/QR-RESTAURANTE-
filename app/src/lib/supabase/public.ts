@@ -1,5 +1,6 @@
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database";
+import { serverSupabaseUrl } from "./config";
 
 /**
  * Cliente sin cookies para RPCs verdaderamente públicos (anon).
@@ -8,7 +9,7 @@ import type { Database } from "@/types/database";
  */
 export function createPublicClient() {
   return createSupabaseClient<Database>(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    serverSupabaseUrl(),
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!
   );
 }
