@@ -276,7 +276,9 @@ export function CategoryPage({
   useEffect(() => {
     const strip = stripRef.current;
     const chip = strip?.querySelector<HTMLElement>("[aria-current='page']");
-    if (strip && chip) strip.scrollLeft = chip.offsetLeft - (strip.clientWidth - chip.offsetWidth) / 2;
+    if (strip && chip) {
+      strip.scrollLeft = chip.offsetLeft - strip.offsetLeft - (strip.clientWidth - chip.offsetWidth) / 2;
+    }
   }, [category.id]);
 
   return (
