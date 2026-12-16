@@ -36,6 +36,17 @@ describe("proxy: solo sesión", () => {
   });
 });
 
+describe("proxy: raíz del dominio", () => {
+  it("redirige a HOME_PATH sin consultar la sesión; sin configurar, a la carta de la demo", async () => {
+    vi.stubEnv("HOME_PATH", "/today?entrada=1");
+    expect((await proxy(request("/"))).headers.get("location")).toBe("https://example.com/today?entrada=1");
+    vi.stubEnv("HOME_PATH", "");
+    expect((await proxy(request("/"))).headers.get("location")).toBe("https://example.com/r/omm-siri");
+    vi.unstubAllEnvs();
+    expect(mocks.claims).not.toHaveBeenCalled();
+  });
+});
+
 describe("proxy: dispositivos vinculados (M10)", () => {
   const withCookie = (path: string) =>
     new NextRequest(`https://example.com${path}`, { headers: { cookie: `monky_device=${"c".repeat(64)}` } });

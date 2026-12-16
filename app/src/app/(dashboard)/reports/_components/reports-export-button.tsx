@@ -1,5 +1,6 @@
 "use client";
 
+import { APP_NAME } from "@/lib/brand";
 import { useState } from "react";
 import type { Fill, Row, Workbook, Worksheet } from "exceljs";
 import { FileSpreadsheet, Loader2 } from "lucide-react";
@@ -50,7 +51,7 @@ export function ReportsExportButton({ data, disabled }: { data: ReportsExportDat
     try {
       const { default: ExcelJS } = await import("exceljs");
       const workbook = new ExcelJS.Workbook();
-      workbook.creator = "Monky";
+      workbook.creator = APP_NAME;
       workbook.created = new Date();
 
       addSummarySheet(workbook, data);

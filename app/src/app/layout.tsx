@@ -1,3 +1,4 @@
+import { APP_NAME } from "@/lib/brand";
 import type { Metadata } from "next";
 import "./globals.css";
 import { Bricolage_Grotesque, Figtree } from "next/font/google";
@@ -25,7 +26,7 @@ const bricolage = Bricolage_Grotesque({
 const figtree = Figtree({ subsets: ["latin"], variable: "--font-sans" });
 
 export const metadata: Metadata = {
-  title: "Monky",
+  title: APP_NAME,
   description: "Sistema digital de atención y pedidos para restaurantes",
 };
 

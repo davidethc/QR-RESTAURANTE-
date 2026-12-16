@@ -1,5 +1,6 @@
 "use client";
 
+import { APP_NAME } from "@/lib/brand";
 import "./globals.css";
 
 /**
@@ -22,7 +23,7 @@ export default function GlobalError({
       style={{ fontFamily: "ui-sans-serif, system-ui, sans-serif" }}
     >
       <body data-theme="admin" className="min-h-full flex flex-col bg-background">
-        <title>Algo salió mal · Monky</title>
+        <title>{`Algo salió mal · ${APP_NAME}`}</title>
         <main className="flex min-h-full flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
           <span className="grid size-10 place-items-center rounded-control bg-secondary text-muted-foreground">
             <svg

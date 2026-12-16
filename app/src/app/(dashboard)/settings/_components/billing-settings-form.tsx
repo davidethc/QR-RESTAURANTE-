@@ -75,7 +75,7 @@ export function BillingSettingsForm({ restaurant }: { restaurant: RestaurantSett
         <div className="flex flex-col divide-y divide-border rounded-control border border-border">
           <div className="p-3">
             <SettingRow
-              title="Cobrar desde Monky"
+              title="Cobrar en el sistema"
               htmlFor="billing-enabled"
               help="Activa la pantalla de Caja: abrir turno, cobrar cuentas e imprimir tickets."
             >
