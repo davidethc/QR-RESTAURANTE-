@@ -9,7 +9,7 @@ let audioCtx: AudioContext | null = null;
  * basta en un piso de restaurante ruidoso donde nadie está mirando la
  * tablet todo el tiempo.
  */
-export function playAlertSound() {
+export function playAlertSound(times = 1) {
   try {
     const AudioContextClass =
       window.AudioContext ||
@@ -21,16 +21,19 @@ export function playAlertSound() {
     const ctx = audioCtx;
     const start = ctx.currentTime;
 
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = "sine";
-    osc.frequency.value = 988;
-    gain.gain.setValueAtTime(0, start);
-    gain.gain.linearRampToValueAtTime(0.2, start + 0.02);
-    gain.gain.linearRampToValueAtTime(0, start + 0.28);
-    osc.connect(gain).connect(ctx.destination);
-    osc.start(start);
-    osc.stop(start + 0.3);
+    for (let i = 0; i < times; i++) {
+      const at = start + i * 0.42;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = 988;
+      gain.gain.setValueAtTime(0, at);
+      gain.gain.linearRampToValueAtTime(0.2, at + 0.02);
+      gain.gain.linearRampToValueAtTime(0, at + 0.28);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(at);
+      osc.stop(at + 0.3);
+    }
   } catch {
     // Silencioso: si el navegador bloquea audio, el toast visual sigue avisando igual.
   }

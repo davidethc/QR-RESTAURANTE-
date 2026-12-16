@@ -17,6 +17,16 @@ import { playAlertSound } from "@/lib/alert-sound";
  * acorte el aviso.
  */
 const NOTICE_MS = 15_000;
+
+/** Llamada de una mesa: tres tonos y, en el celular del mesero, vibración. */
+function tableCallAlert() {
+  playAlertSound(3);
+  try {
+    navigator.vibrate?.([250, 120, 250, 120, 250]);
+  } catch {
+    // Sin vibración (iPhone, escritorio): el sonido y el aviso bastan.
+  }
+}
 const AUTO_DISMISS_MS = 2000;
 
 /** "Ver": además de navegar, cierra el aviso (si no, se queda 15 s sobre la pestaña a la que se saltó). */
@@ -46,14 +56,14 @@ export const notifyStaff = {
     });
   },
   waiterCalled(tableNumber: number, onView?: () => void) {
-    playAlertSound();
-    toast.info(`Mesa ${tableNumber} solicita atención`, {
+    tableCallAlert();
+    toast.info(`Mesa ${tableNumber} llama al mesero`, {
       duration: NOTICE_MS,
       action: viewAction(onView),
     });
   },
   billRequested(tableNumber: number, onView?: () => void) {
-    playAlertSound();
+    tableCallAlert();
     toast.info(`Mesa ${tableNumber} pidió la cuenta`, {
       duration: NOTICE_MS,
       action: viewAction(onView),

@@ -27,6 +27,7 @@ export function MenuBrowser({
   tableNumber,
   restaurantName,
   whatsappPhone,
+  whatsappOnly = false,
 }: {
   categories: PublicCategory[];
   /** Variantes y extras por producto (id). */
@@ -36,8 +37,15 @@ export function MenuBrowser({
   tableNumber: number | null;
   restaurantName: string;
   whatsappPhone: string | null;
+  /**
+   * El local no recibe pedidos del cliente en el sistema: en la mesa solo
+   * se llama al mesero y el carrito se manda por WhatsApp.
+   */
+  whatsappOnly?: boolean;
 }) {
   const inTable = tableNumber !== null;
+  // El carrito va a la mesa solo si el local recibe pedidos del cliente.
+  const ordersToTable = inTable && !whatsappOnly;
   // M09: la disponibilidad se actualiza sola mientras la carta está abierta.
   const categories = useLiveMenuCategories(slug, initialCategories);
   const [query, setQuery] = useState("");
@@ -115,7 +123,7 @@ export function MenuBrowser({
 
       {/* Stays mounted under an open category, so going back is instant. */}
       <div className={cn("mx-auto w-full max-w-3xl flex-col gap-6", openCategory ? "hidden" : "flex")}>
-        {!inTable && (
+        {!ordersToTable && (
           <div className="px-4">
             <div
               role="note"
@@ -123,11 +131,23 @@ export function MenuBrowser({
             >
               <Info aria-hidden className="mt-0.5 size-5 shrink-0 text-honey-soft-foreground" strokeWidth={2.25} />
               <p className="text-body-sm leading-snug text-foreground">
-                <span className="font-semibold">Estás viendo la carta.</span>{" "}
-                <span className="text-muted-foreground">
-                  Arma tu pedido y lo envías por WhatsApp. Si estás en el local,
-                  escanea el QR de tu mesa para pedir desde ahí.
-                </span>
+                {inTable ? (
+                  <>
+                    <span className="font-semibold">Para pedir, llama al mesero.</span>{" "}
+                    <span className="text-muted-foreground">
+                      También puedes armar tu pedido aquí y enviarlo por WhatsApp.
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span className="font-semibold">Estás viendo la carta.</span>{" "}
+                    <span className="text-muted-foreground">
+                      {whatsappOnly
+                        ? "Arma tu pedido y lo envías por WhatsApp. En el local, el mesero te toma el pedido."
+                        : "Arma tu pedido y lo envías por WhatsApp. Si estás en el local, escanea el QR de tu mesa para pedir desde ahí."}
+                    </span>
+                  </>
+                )}
               </p>
             </div>
           </div>
@@ -169,10 +189,11 @@ export function MenuBrowser({
         onUpdateQuantity={cart.updateQuantity}
         onClearCart={cart.clearCart}
         slug={slug}
-        tableNumber={tableNumber}
+        tableNumber={ordersToTable ? tableNumber : null}
         orderingClosed={!canOrder}
         restaurantName={restaurantName}
         whatsappPhone={whatsappPhone}
+        whatsappTable={tableNumber}
       />
 
       {/* Native-app action bar: lifted over the content with its own
@@ -210,7 +231,7 @@ export function MenuBrowser({
           {/* Call waiter / ask for the bill only make sense at a table.
               From home, the contact channel is WhatsApp. */}
           {tableNumber !== null ? (
-            <ServiceButtons tableNumber={tableNumber} />
+            <ServiceButtons tableNumber={tableNumber} waiterOnly={whatsappOnly} />
           ) : (
             whatsappUrl && (
               <a

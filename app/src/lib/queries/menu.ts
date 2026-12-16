@@ -1,5 +1,6 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { createPublicClient } from "@/lib/supabase/public";
+import { callUntypedRpc } from "@/lib/supabase/untyped-rpc";
 import type { PublicMenu } from "@/types/menu";
 
 /**
@@ -31,4 +32,22 @@ export async function getPublicMenu(slug: string): Promise<PublicMenu> {
 
   if (error) throw error;
   return data as unknown as PublicMenu;
+}
+
+/**
+ * ¿El cliente puede cargar pedidos en el sistema (QR de mesa y pedidos en
+ * línea)? `false` = solo "Llamar mesero" y WhatsApp. Misma etiqueta que la
+ * carta, así que cambiarlo en Configuración la refresca al instante. Si la
+ * consulta falla (por ejemplo, la base todavía no tiene la migración), se
+ * comporta como hasta ahora.
+ */
+export async function getCustomerOrdersEnabled(slug: string): Promise<boolean> {
+  "use cache: remote";
+  cacheLife("minutes");
+  cacheTag(`menu-${slug}`);
+
+  const supabase = createPublicClient();
+  const { data, error } = await callUntypedRpc<boolean>(supabase, "public_customer_orders_enabled", { p_slug: slug });
+  if (error) return true;
+  return data !== false;
 }

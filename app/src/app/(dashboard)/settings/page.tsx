@@ -7,6 +7,7 @@ import { getDigitalMenuStatus } from "@/lib/queries/digital-menu";
 import { SettingsLinkCards } from "./_components/settings-link-cards";
 import { StatusMetric, StatusPill } from "@/components/shared/status-strip";
 import { getMyRestaurant, getRestaurantSettings } from "@/lib/queries/staff";
+import { getCustomerOrdersEnabled } from "@/lib/queries/menu";
 import { SettingsForm } from "./_components/settings-form";
 import { ZonesSection } from "./_components/zones-section";
 import { getZones } from "@/lib/queries/zones";
@@ -27,11 +28,13 @@ export default async function SettingsPage() {
   await connection();
   const session = await getMyRestaurant();
   requireRouteAccess(session, "/settings");
-  const [restaurant, zones, menuStatus] = await Promise.all([
+  const [restaurant, zones, menuStatus, customerOrders] = await Promise.all([
     getRestaurantSettings(session.restaurant.id),
     getZones(session.restaurant.id),
     getDigitalMenuStatus(session.restaurant.id),
+    getCustomerOrdersEnabled(session.restaurant.slug),
   ]);
+  const qrMode = !customerOrders ? "whatsapp" : restaurant.qr_orders_require_approval ? "approval" : "direct";
 
   const canQr = session.role === "OWNER" || session.role === "ADMIN";
   const isOwner = session.role === "OWNER";
@@ -49,8 +52,8 @@ export default async function SettingsPage() {
           {canQr && (
             <StatusMetric
               label="Pedidos QR"
-              value={restaurant.qr_orders_require_approval ? "Con aprobación" : "Directo"}
-              tone={restaurant.qr_orders_require_approval ? "attention" : "money-in"}
+              value={qrMode === "whatsapp" ? "Mesero y WhatsApp" : qrMode === "approval" ? "Con aprobación" : "Directo"}
+              tone={qrMode === "approval" ? "attention" : qrMode === "direct" ? "money-in" : "info"}
               icon={QrCode}
             />
           )}
@@ -68,7 +71,7 @@ export default async function SettingsPage() {
         <SettingsLinkCards menuStatus={menuStatus} showSecurity={canAccessRoute(session, "/security")} className="xl:col-span-2" />
         <SettingsForm restaurant={restaurant} />
         <div className="flex flex-col gap-4">
-          {canQr && <QrSettingsForm restaurant={restaurant} />}
+          {canQr && <QrSettingsForm restaurantId={restaurant.id} mode={qrMode} />}
           {isOwner && <BillingSettingsForm restaurant={restaurant} />}
         </div>
         <ZonesSection restaurantId={session.restaurant.id} zones={zones} className="xl:col-span-2" />

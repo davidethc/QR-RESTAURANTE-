@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Store } from "lucide-react";
 import { getDigitalMenu } from "@/lib/queries/digital-menu";
-import { getPublicMenu } from "@/lib/queries/menu";
+import { getCustomerOrdersEnabled, getPublicMenu } from "@/lib/queries/menu";
 import { getPublicProductDetails } from "@/lib/queries/public-product-details";
 import { SLUG_RE } from "@/lib/digital-menu";
 import { MenuHeader } from "../../r/[slug]/[mesa]/_components/menu-header";
@@ -26,6 +26,9 @@ export default async function DigitalMenuPage({ params }: { params: Promise<{ sl
   await connection();
   const { slug } = await params;
   if (!SLUG_RE.test(slug)) notFound();
+  // Sin pedidos del cliente en el sistema, el pedido a domicilio también va
+  // por WhatsApp: la carta para compartir ya lo arma.
+  if (!(await getCustomerOrdersEnabled(slug))) redirect(`/r/${slug}`);
 
   const digital = await getDigitalMenu(slug);
   if (!digital) notFound();

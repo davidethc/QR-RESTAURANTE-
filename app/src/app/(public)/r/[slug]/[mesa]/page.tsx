@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getTableSession, getTableSessionExpiresAt } from "@/lib/session";
-import { getPublicMenu } from "@/lib/queries/menu";
+import { getCustomerOrdersEnabled, getPublicMenu } from "@/lib/queries/menu";
 import { getPublicProductDetails } from "@/lib/queries/public-product-details";
 import { getTableStatus } from "@/lib/actions/table-status";
 import { getSessionChannelName } from "@/lib/session-channel";
@@ -38,9 +38,13 @@ export default async function MenuPage({
   // eso se puede lanzar antes de saber si el cliente está en una mesa:
   // sin sesión no cuesta ni una petición de red.
   const menuPromise = getPublicMenu(slug);
+  const ordersPromise = getCustomerOrdersEnabled(slug);
   const statusPromise = getTableStatus();
   const session = await getTableSession();
   const menu = await menuPromise;
+  // false = el local no recibe pedidos del cliente: en la mesa solo se
+  // llama al mesero y el carrito se manda por WhatsApp.
+  const whatsappOnly = !(await ordersPromise);
   const productDetails = await getPublicProductDetails(menu.restaurant.id, slug);
 
   /**
@@ -78,7 +82,8 @@ export default async function MenuPage({
 
   // Mesa recién escaneada y sin nombre: primero se le pone nombre (M11).
   // Si la consulta de la sesión falló (info null) no se bloquea la carta.
-  if (inTable && initialStatus?.ok && initialStatus.data.info?.customerLabel === null) {
+  // Sin pedidos del cliente no hace falta: el nombre lo pone el mesero.
+  if (!whatsappOnly && inTable && initialStatus?.ok && initialStatus.data.info?.customerLabel === null) {
     return (
       <NameGate
         restaurantName={menu.restaurant.name}
@@ -110,13 +115,16 @@ export default async function MenuPage({
             expiresAt={getTableSessionExpiresAt(session!)}
           />
           {/* "Tu mesa" block: the account and the orders in progress live
-              in one bordered card, separate from the menu below. */}
-          <div className="mx-auto w-full max-w-3xl px-4 pt-4">
-            <div className="flex flex-col divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-              <AccountBar tableNumber={session!.tableNumber} />
-              <ActiveOrderStrip slug={slug} tableNumber={session!.tableNumber} />
+              in one bordered card, separate from the menu below. Without
+              customer orders the waiter handles both, so it is not shown. */}
+          {!whatsappOnly && (
+            <div className="mx-auto w-full max-w-3xl px-4 pt-4">
+              <div className="flex flex-col divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+                <AccountBar tableNumber={session!.tableNumber} />
+                <ActiveOrderStrip slug={slug} tableNumber={session!.tableNumber} />
+              </div>
             </div>
-          </div>
+          )}
           <MenuBrowser
             categories={menu.categories}
             productDetails={productDetails}
@@ -124,6 +132,7 @@ export default async function MenuPage({
             tableNumber={session!.tableNumber}
             restaurantName={menu.restaurant.name}
             whatsappPhone={menu.restaurant.phone}
+            whatsappOnly={whatsappOnly}
           />
         </TableStatusProvider>
       ) : (
@@ -134,6 +143,7 @@ export default async function MenuPage({
           tableNumber={null}
           restaurantName={menu.restaurant.name}
           whatsappPhone={menu.restaurant.phone}
+          whatsappOnly={whatsappOnly}
         />
       )}
     </main>
