@@ -107,7 +107,8 @@ export function DashboardNotifier({
           !prevCallIdsRef.current.has(call.id) &&
           claim(`call:${call.id}`)
         ) {
-          const goToCalls = () => router.push("/orders?view=calls");
+          // El mesero trabaja en Mesas: ahí ve qué mesa llamó.
+          const goToCalls = () => router.push(role === "WAITER" ? "/tables" : "/orders?view=calls");
           if (call.type === "BILL") {
             notifyStaff.billRequested(call.table_number, goToCalls);
           } else {

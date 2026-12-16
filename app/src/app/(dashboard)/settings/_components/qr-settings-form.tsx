@@ -2,30 +2,36 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ChefHat, Loader2, QrCode, UserCheck } from "lucide-react";
+import { ChefHat, Loader2, MessageCircle, QrCode, UserCheck } from "lucide-react";
 import { ChoiceCards } from "@/components/shared/choice-card";
 import { notify } from "@/lib/notifications";
-import { setQrOrdersRequireApproval } from "@/lib/actions/qr-settings";
-import type { RestaurantSettings } from "@/types/staff";
+import { setQrOrderMode, type QrOrderMode } from "@/lib/actions/qr-settings";
 import { SettingsCard } from "./settings-card";
 
-/** Pedidos que el cliente hace desde el QR de la mesa. Se guarda al cambiar. */
-export function QrSettingsForm({ restaurant }: { restaurant: RestaurantSettings }) {
+const SAVED: Record<QrOrderMode, string> = {
+  whatsapp: "El cliente solo llama al mesero o pide por WhatsApp",
+  approval: "Los pedidos QR esperarán aprobación",
+  direct: "Los pedidos QR pasan directo a cocina",
+};
+
+/** Qué puede hacer el cliente desde el QR de la mesa. Se guarda al elegir. */
+export function QrSettingsForm({ restaurantId, mode: initialMode }: { restaurantId: string; mode: QrOrderMode }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
-  const [requireApproval, setRequireApproval] = useState(restaurant.qr_orders_require_approval);
+  const [mode, setMode] = useState(initialMode);
 
-  function change(next: boolean) {
-    const previous = requireApproval;
-    setRequireApproval(next);
+  function change(next: QrOrderMode) {
+    if (isPending || next === mode) return;
+    const previous = mode;
+    setMode(next);
     startTransition(async () => {
-      const result = await setQrOrdersRequireApproval(restaurant.id, next);
+      const result = await setQrOrderMode(restaurantId, next);
       if (!result.ok) {
-        setRequireApproval(previous);
+        setMode(previous);
         notify.error(result.error);
         return;
       }
-      notify.success(next ? "Los pedidos QR esperarán aprobación" : "Los pedidos QR pasan directo a cocina");
+      notify.success(SAVED[next]);
       router.refresh();
     });
   }
@@ -34,7 +40,7 @@ export function QrSettingsForm({ restaurant }: { restaurant: RestaurantSettings 
     <SettingsCard
       id="settings-qr"
       title="Pedidos por QR"
-      help="Qué pasa con lo que piden tus clientes desde el código de la mesa. Se guarda al elegir."
+      help="Qué puede hacer tu cliente desde el código de la mesa. Se guarda al elegir."
       icon={QrCode}
       tone="attention"
       aside={
@@ -45,20 +51,25 @@ export function QrSettingsForm({ restaurant }: { restaurant: RestaurantSettings 
         ) : null
       }
     >
-      <ChoiceCards<"approval" | "direct">
+      <ChoiceCards<QrOrderMode>
         label="Pedidos QR"
-        columns={2}
+        columns={3}
         size="md"
-        value={requireApproval ? "approval" : "direct"}
-        onChange={(v) => {
-          if (isPending || (v === "approval") === requireApproval) return;
-          change(v === "approval");
-        }}
+        value={mode}
+        onChange={change}
         options={[
+          {
+            value: "whatsapp",
+            title: "Mesero y WhatsApp",
+            description: "El cliente ve la carta, llama al mesero o manda su pedido por WhatsApp. No carga pedidos.",
+            icon: MessageCircle,
+            tone: "info",
+            disabled: isPending,
+          },
           {
             value: "approval",
             title: "El mesero aprueba",
-            description: "Cada pedido espera en Pedidos antes de llegar a cocina.",
+            description: "El cliente pide; cada pedido espera en Pedidos antes de llegar a cocina.",
             icon: UserCheck,
             tone: "attention",
             disabled: isPending,
@@ -66,7 +77,7 @@ export function QrSettingsForm({ restaurant }: { restaurant: RestaurantSettings 
           {
             value: "direct",
             title: "Directo a cocina",
-            description: "Los pedidos llegan a cocina sin pasar por el mesero.",
+            description: "El cliente pide y llega a cocina sin pasar por el mesero.",
             icon: ChefHat,
             tone: "money-in",
             disabled: isPending,

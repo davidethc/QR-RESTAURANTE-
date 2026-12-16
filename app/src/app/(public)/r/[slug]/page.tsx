@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { getPublicMenu } from "@/lib/queries/menu";
+import { getCustomerOrdersEnabled, getPublicMenu } from "@/lib/queries/menu";
 import { getPublicProductDetails } from "@/lib/queries/public-product-details";
 import { MenuHeader } from "./[mesa]/_components/menu-header";
 import { MenuBrowser } from "./[mesa]/_components/menu-browser";
@@ -29,7 +29,7 @@ export default async function CartaPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const menu = await getPublicMenu(slug);
+  const [menu, customerOrders] = await Promise.all([getPublicMenu(slug), getCustomerOrdersEnabled(slug)]);
   const productDetails = await getPublicProductDetails(menu.restaurant.id, slug);
 
   return (
@@ -42,6 +42,7 @@ export default async function CartaPage({
         tableNumber={null}
         restaurantName={menu.restaurant.name}
         whatsappPhone={menu.restaurant.phone}
+        whatsappOnly={!customerOrders}
       />
     </main>
   );

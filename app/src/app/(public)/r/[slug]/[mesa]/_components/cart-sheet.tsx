@@ -42,6 +42,7 @@ export function CartSheet({
   orderingClosed = false,
   restaurantName,
   whatsappPhone,
+  whatsappTable = null,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -55,6 +56,8 @@ export function CartSheet({
   orderingClosed?: boolean;
   restaurantName: string;
   whatsappPhone: string | null;
+  /** Mesa que se menciona en el mensaje de WhatsApp (pedido por WhatsApp desde la mesa). */
+  whatsappTable?: number | null;
 }) {
   const inTable = tableNumber !== null;
 
@@ -88,10 +91,10 @@ export function CartSheet({
       open
         ? buildWhatsappUrl(
             whatsappPhone,
-            composeOrderMessage(restaurantName, items, total)
+            composeOrderMessage(restaurantName, items, total, whatsappTable)
           )
         : null,
-    [open, whatsappPhone, restaurantName, items, total]
+    [open, whatsappPhone, restaurantName, items, total, whatsappTable]
   );
 
   const itemCount = items.reduce((acc, item) => acc + item.quantity, 0);

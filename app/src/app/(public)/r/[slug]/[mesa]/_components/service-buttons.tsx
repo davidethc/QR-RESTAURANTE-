@@ -79,7 +79,14 @@ function useCountdown(endsAt: number): number {
  * información repetida en un sitio y ausente donde hacía falta. El
  * control que provoca el estado es el que debe mostrarlo.
  */
-export function ServiceButtons({ tableNumber }: { tableNumber: number }) {
+export function ServiceButtons({
+  tableNumber,
+  waiterOnly = false,
+}: {
+  tableNumber: number;
+  /** Solo "Llamar mesero": el local toma los pedidos y cobra con el mesero. */
+  waiterOnly?: boolean;
+}) {
   const { calls, hasAnyOrder, billPaid, billRequested, waiterCooldownEnds, billCooldownEnds } =
     useTableStatus();
   const waiterLeft = useCountdown(waiterCooldownEnds);
@@ -97,7 +104,7 @@ export function ServiceButtons({ tableNumber }: { tableNumber: number }) {
   }
 
   return (
-    <div className="grid grid-cols-2 gap-2">
+    <div className={cn("grid gap-2", waiterOnly ? "grid-cols-1" : "grid-cols-2")}>
       <ServiceButton
         call={calls.find((c) => c.type === "WAITER")}
         icon={<Bell />}
@@ -111,7 +118,7 @@ export function ServiceButtons({ tableNumber }: { tableNumber: number }) {
         confirmLabel="Llamar"
         onConfirm={() => callWaiter("WAITER")}
       />
-      <ServiceButton
+      {!waiterOnly && <ServiceButton
         call={calls.find((c) => c.type === "BILL")}
         icon={<Receipt />}
         cooldownLeft={billLeft}
@@ -130,7 +137,7 @@ export function ServiceButtons({ tableNumber }: { tableNumber: number }) {
         // le explica qué le falta en vez de darle un error.
         blocked={!hasAnyOrder}
         blockedLabel="Pide algo primero"
-      />
+      />}
     </div>
   );
 }

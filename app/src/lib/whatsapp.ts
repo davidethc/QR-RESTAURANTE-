@@ -34,7 +34,9 @@ export function toWhatsappNumber(rawPhone: string | null): string | null {
 export function composeOrderMessage(
   restaurantName: string,
   items: CartItem[],
-  total: number
+  total: number,
+  /** Mesa desde la que se pide (en el local); null = desde afuera. */
+  tableNumber: number | null = null
 ): string {
   const lines = items.map((item) => {
     const notes = item.notes ? ` (${item.notes})` : "";
@@ -46,7 +48,9 @@ export function composeOrderMessage(
   });
 
   return [
-    `Hola ${restaurantName}, quisiera hacer este pedido:`,
+    tableNumber !== null
+      ? `Hola ${restaurantName}, estoy en la Mesa ${tableNumber} y quisiera hacer este pedido:`
+      : `Hola ${restaurantName}, quisiera hacer este pedido:`,
     "",
     ...lines,
     "",
