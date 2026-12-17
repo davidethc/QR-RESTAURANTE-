@@ -494,3 +494,12 @@ Registro cronológico de todas las operaciones en el wiki. Se actualiza en cada 
 - **Decisiones y dudas**: Coordenadas base cero y nullable, sin inventar distribución física; `sort_order` admite empates. La spec no fija origen de coordenadas, máximos ni normalización de nombres. RESTRICT bloquea borrar zonas con mesas; la gestión de esas mesas y sesiones queda para M03-T03. BRANCH_MANAGER queda pendiente de M00; este encargo exige OWNER/ADMIN.
 - **Páginas actualizadas**: [[Wiki Index]], [[Activity Log]]. Sin páginas nuevas.
 - **Verificación**: Evidencia y límites en [app/TESTING.md](../app/TESTING.md).
+
+
+## [2026-12-17] código | Inventario, recetas, compras, gastos y ganancias
+
+- **Resumen**: Módulo de inventario para restaurante con arranque guiado, descuento automático por receta, agotado automático, compras por pasos, conteo a ciegas, proveedores, gastos con categoría y ganancia real en Ventas. "Disponibilidad" pasa a ser la pestaña Agotados de Inventario. Corrección: los reportes de ventas ya no cuentan platos cancelados.
+- **Páginas actualizadas**: [[Wiki Index]], [[Diseño: Cobro y Caja, Reportes, Inventario y Costos]]
+- **Nuevas páginas**: [[Inventario y Ganancias]]
+- **Contradicciones detectadas**: el diseño de septiembre descontaba al entregar e incluía mermas; quedó anotado en esa página.
+- **Verificación**: [app/TESTING.md](../app/TESTING.md).

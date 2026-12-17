@@ -64,6 +64,7 @@ export type Database = {
       }
       availability: {
         Row: {
+          auto_sold_out: boolean
           available: boolean
           group_id: string | null
           item_id: string
@@ -72,6 +73,7 @@ export type Database = {
           restaurant_id: string
         }
         Insert: {
+          auto_sold_out?: boolean
           available?: boolean
           group_id?: string | null
           item_id: string
@@ -80,6 +82,7 @@ export type Database = {
           restaurant_id: string
         }
         Update: {
+          auto_sold_out?: boolean
           available?: boolean
           group_id?: string | null
           item_id?: string

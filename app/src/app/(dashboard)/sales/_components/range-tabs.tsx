@@ -54,7 +54,7 @@ export function SegmentedLinks({
   );
 }
 
-export type SalesView = "resumen" | "notas";
+export type SalesView = "resumen" | "notas" | "ganancias";
 
 function salesHref(range: SalesRange, view: SalesView): string {
   const params = new URLSearchParams();
@@ -80,14 +80,15 @@ export function RangeTabs({ active, view = "resumen" }: { active: SalesRange; vi
   );
 }
 
-/** Resumen (cifras y gráficos) o la lista de notas de venta del periodo. */
-export function SalesViewTabs({ range, view }: { range: SalesRange; view: SalesView }) {
+/** Resumen (cifras y gráficos), la lista de notas de venta o lo que de verdad queda. */
+export function SalesViewTabs({ range, view, canProfit }: { range: SalesRange; view: SalesView; canProfit: boolean }) {
   return (
     <SegmentedLinks
       ariaLabel="Qué ver"
       options={[
         { href: salesHref(range, "resumen"), label: "Resumen", active: view === "resumen" },
         { href: salesHref(range, "notas"), label: "Notas de venta", active: view === "notas" },
+        ...(canProfit ? [{ href: salesHref(range, "ganancias"), label: "Ganancias", active: view === "ganancias" }] : []),
       ]}
     />
   );

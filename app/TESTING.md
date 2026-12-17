@@ -2603,3 +2603,26 @@ Se probó en `raices.strawhatcode.com`, servido por el túnel de Cloudflare, con
 **Comanda en papel:** PDF de 80 mm con fondo blanco: una sola copia, letra grande, con mesa, pedido, hora, quién la tomó y productos.
 
 **Datos:** los pedidos de prueba se borraron. Antes se guardó el respaldo `respaldos/raices-antes-de-limpiar-auditoria.dump`.
+
+
+---
+
+## 2026-12-17 — Inventario, compras, gastos y ganancias (base local)
+
+Probado en un Supabase local con la carta real de 60 platos. No se tocó ninguna base en línea. Pendiente: aplicar las migraciones `20261217120000` y `20261217130000` **antes** de desplegar el código (Agotados lee `availability.auto_sold_out`).
+
+| Prueba | Resultado |
+|---|---|
+| `supabase/tests/inventario.sql` (BEGIN … ROLLBACK, crea su propio restaurante) | 106 de 106 |
+| 12 sesiones a la vez: 180 ventas, 36 compras con caja, 36 conteos | sin errores ni bloqueos; la suma de movimientos es igual al stock en todos los insumos |
+| Tiempo de cada consulta del módulo | 3 a 11 ms |
+| Arranque guiado: propone 14 insumos, deja 11 recetas listas sin escribir nada y pide 19 | completo, en computadora y teléfono |
+| Pedido del mesero con Stock abierto en otra pantalla | baja solo en ~2 s, sin recargar |
+| Vender todo el cuy | 9 platos salen agotados solos; al cancelar vuelven |
+| Compra por pasos, deberla y pagarla con la caja | sube stock y costo; sale de la caja una sola vez |
+| Gasto desde Caja y desde Ventas; anularlo | aparece y desaparece de Ganancias |
+| Conteo a medias, recargar y retomarlo | conserva lo escrito |
+| Ganancias del recorrido | vendido 41,50 − comida 19,80 − conteo 14,25 − gasto 5,00 = 2,45 |
+| Mesero en `/inventory` o llamando a las RPC | sin acceso; las tablas le devuelven 0 filas |
+
+**Errores encontrados y corregidos:** los reportes de ventas contaban platos cancelados; los avisos de error decían siempre "Comprueba tu conexión" aunque la causa fuera otra; "1.200" en un gasto se leía como $1,20.

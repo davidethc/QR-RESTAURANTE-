@@ -87,6 +87,7 @@ export default async function CashPage({ searchParams }: { searchParams: Promise
         <OfflineBanner message="No se puede cobrar ni registrar pagos hasta que vuelva la red." />
       </div>
       <CashWorkspace
+        restaurantId={session.restaurant.id}
         summaries={summaries}
         closedRegisters={registers
           .filter((r) => !r.open_session_id)

@@ -5,7 +5,7 @@ created: "2026-09-01"
 sources: ["docs/pos-spec/M03-zonas-mesas.md", "docs/pos-spec/M00-base.md"]
 tags: ["indice"]
 aliases: ["index"]
-updated: "2026-10-21"
+updated: "2026-12-17"
 ---
 
 # Índice del Wiki Monky.com
@@ -27,6 +27,7 @@ Catálogo de todas las páginas en el wiki. Se actualiza con cada ingesta.
 - [[Arquitectura Técnica MVP]] — Stack tecnológico, modelo de datos, infraestructura (Next.js + Supabase + PostgreSQL)
 - [[Reglas de Negocio MVP]] — 26 reglas que el sistema debe enforzar (validaciones, restricciones)
 - [[Panel del Admin]] — Hoy, Personal, Ventas y cobro en Configuración para dueño/administrador (2026-09-28)
+- [[Inventario y Ganancias]] — Insumos, recetas, compras, conteo, proveedores, gastos y ganancia real (2026-12-17)
 - [[Modelo de Datos Definitivo]] — **NUEVO** — Schema SQL seguro con 11 tablas, ENUMs, índices, RLS, validaciones server-side (DATABASE DESIGN V2)
 
 ## Syntheses
@@ -63,12 +64,12 @@ Catálogo de todas las páginas en el wiki. Se actualiza con cada ingesta.
 ---
 
 **Estadísticas**
-- Total páginas: 19 (+ index + log = 21) ⬆️ +2
+- Total páginas: 20 (+ index + log = 22) ⬆️ +1
 - Entidades: 1
-- Conceptos: 8 ⬆️ +1 (Panel del Admin actualizado)
+- Conceptos: 9 ⬆️ +1 (Inventario y Ganancias)
 - Síntesis: 5 ⬆️ +2 (Estado 2026-09-28, Diseño de Cobro)
 - Comparaciones: 1
 - Referencias: 2 (Fuentes Originales + Índice de Búsqueda)
 - Fuentes ingestionadas: 8 (raw/assets)
 
-**Última actualización**: 2026-10-21 — M03-T01 preparado solo local; ver [[Activity Log]] y [registro de QA](../app/TESTING.md).
+**Última actualización**: 2026-12-17 — Inventario y ganancias; ver [[Activity Log]] y [registro de QA](../app/TESTING.md).

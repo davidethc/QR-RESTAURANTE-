@@ -10,7 +10,9 @@ import { canAccessRoute } from "@/lib/permissions";
 import { cn, formatPrice } from "@/lib/utils";
 import { getPrintingSettings } from "@/lib/actions/printing";
 import { listSalesNotes } from "@/lib/queries/customers";
+import { getProfitReport } from "@/lib/queries/inventory";
 import { RangeTabs, SalesViewTabs, type SalesRange, type SalesView } from "./_components/range-tabs";
+import { ProfitSummary } from "./_components/profit-summary";
 import { SalesNotes } from "./_components/sales-notes";
 import { SalesSummary } from "./_components/sales-summary";
 
@@ -42,11 +44,14 @@ export default async function SalesPage({
 
   const { range: rawRange, vista } = await searchParams;
   const range: SalesRange = rawRange === "7d" || rawRange === "30d" ? rawRange : "hoy";
-  const view: SalesView = vista === "notas" ? "notas" : "resumen";
-  const [report, notes, printing] = await Promise.all([
+  // Las ganancias muestran costos y sueldos: las ve quien maneja el inventario.
+  const canProfit = canAccessRoute(session, "/inventory");
+  const view: SalesView = vista === "notas" ? "notas" : vista === "ganancias" && canProfit ? "ganancias" : "resumen";
+  const [report, notes, printing, profit] = await Promise.all([
     getSalesReport(session.restaurant.id, RANGE_DAYS[range]),
     view === "notas" ? listSalesNotes(session.restaurant.id, RANGE_DAYS[range]) : Promise.resolve(null),
     view === "notas" ? getPrintingSettings(session.restaurant.id) : Promise.resolve(null),
+    view === "ganancias" ? getProfitReport(session.restaurant.id, RANGE_DAYS[range]) : Promise.resolve(null),
   ]);
   const { summary } = report;
   const byOrders = report.source === "orders";
@@ -85,7 +90,7 @@ export default async function SalesPage({
 
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-4 md:px-5">
         <div className="flex flex-wrap items-center gap-3">
-          <SalesViewTabs range={range} view={view} />
+          <SalesViewTabs range={range} view={view} canProfit={canProfit} />
           <RangeTabs active={range} view={view} />
         </div>
         <Link
@@ -101,7 +106,9 @@ export default async function SalesPage({
       </div>
 
       <div className="px-4 pb-12 pt-4 md:px-5">
-        {notes && printing ? (
+        {profit ? (
+          <ProfitSummary restaurantId={session.restaurant.id} report={profit} />
+        ) : notes && printing ? (
           <SalesNotes
             notes={notes}
             timeZone={session.restaurant.timezone}

@@ -1,6 +1,6 @@
 "use client";
 
-import { canAccessRoute, filterAllowedLinks, getRoles, type PermissionSource, type PermissionRole } from "@/lib/permissions";
+import { filterAllowedLinks, getRoles, type PermissionSource, type PermissionRole } from "@/lib/permissions";
 
 import { useState } from "react";
 import Link from "next/link";
@@ -27,7 +27,7 @@ import type { MyRestaurant } from "@/types/staff";
 import { ConnectionStatus } from "@/components/shared/connection-status";
 import { useLiveConnected, useLiveCounters } from "./staff-live-provider";
 import { formatBadge, navBadgeFor, type StaffCounters } from "@/lib/staff-counters";
-import { NAV_GROUPS, SETTINGS_LINK, currentNavLink, isNavLinkActive, type NavLink } from "./nav-links";
+import { NAV_GROUPS, SETTINGS_LINKS, currentNavLink, isNavLinkActive, type NavLink } from "./nav-links";
 
 const ROLE_LABEL: Record<PermissionRole, string> = {
   OWNER: "Dueño",
@@ -98,7 +98,7 @@ function NavList({
     ...g,
     links: filterAllowedLinks(role, g.links),
   })).filter((g) => g.links.length > 0);
-  const showSettings = canAccessRoute(role, SETTINGS_LINK.href);
+  const settings = filterAllowedLinks(role, SETTINGS_LINKS);
 
   return (
     <div className="flex flex-1 flex-col gap-6">
@@ -124,14 +124,11 @@ function NavList({
           ))}
         </nav>
       ))}
-      {showSettings && (
-        <nav aria-label="Cuenta" className="mt-auto border-t border-border pt-3">
-          <NavItem
-            link={SETTINGS_LINK}
-            active={isNavLinkActive(SETTINGS_LINK, pathname)}
-            compact={compact}
-            onNavigate={onNavigate}
-          />
+      {settings.length > 0 && (
+        <nav aria-label="Ajustes" className="mt-auto flex flex-col gap-0.5 border-t border-border pt-3">
+          {settings.map((link) => (
+            <NavItem key={link.href} link={link} active={isNavLinkActive(link, pathname)} compact={compact} onNavigate={onNavigate} />
+          ))}
         </nav>
       )}
     </div>

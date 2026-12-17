@@ -2,7 +2,7 @@
 title: "Diseño: Cobro y Caja, Reportes, Inventario y Costos"
 type: "synthesis"
 created: "2026-09-26"
-updated: "2026-09-26"
+updated: "2026-12-17"
 sources: ["app/supabase/migrations/", "wiki/syntheses/estado-del-sistema-2026-09-26.md"]
 tags: ["diseno", "base-de-datos", "cobro", "caja", "reportes", "inventario", "contabilidad"]
 aliases: ["diseno-cobro-reportes-inventario"]
@@ -195,6 +195,8 @@ Además:
 - **Excel**: se genera en el cliente con `exceljs` e import dinámico.
 
 ## Módulo 3: Inventario, Costos y Contabilidad
+
+> Este módulo se construyó distinto el 2026-12-17: sin mermas y descontando al llegar a cocina. Lo vigente está en [[Inventario y Ganancias]].
 - **Unidades**:
   - `measure_unit`: g, kg, ml, l, unit. Se guarda **siempre en unidad base** (g, ml, unit).
   - `unit_base()` y `convert_to_base()`, con error si la dimensión no es compatible.

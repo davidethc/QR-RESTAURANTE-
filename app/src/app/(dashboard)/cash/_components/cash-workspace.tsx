@@ -28,6 +28,7 @@ import { OpenCashGate, type ClosedRegister } from "./open-cash-gate";
  * "Abrir caja": nada se puede cobrar sin turno.
  */
 export function CashWorkspace({
+  restaurantId,
   summaries,
   closedRegisters,
   bills,
@@ -39,6 +40,7 @@ export function CashWorkspace({
   initialSelected,
   live,
 }: {
+  restaurantId: string;
   summaries: CashSessionSummary[];
   closedRegisters: ClosedRegister[];
   bills: OpenBillSummary[];
@@ -191,7 +193,7 @@ export function CashWorkspace({
         }
         actions={
           <>
-            <CashFlowActions session={{ id: active.id, name: activeName }} />
+            <CashFlowActions restaurantId={restaurantId} canPurchase={canManage} session={{ id: active.id, name: activeName }} />
             <CashCutButton onClick={() => setCutOpen(true)} />
             {closedRegisters.length > 0 && (
               <button

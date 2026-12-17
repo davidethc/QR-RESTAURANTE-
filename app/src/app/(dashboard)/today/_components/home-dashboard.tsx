@@ -186,7 +186,7 @@ export function SoldOutCard({
       )}
       {moreHref && items.length > 0 && (
         <Link href={moreHref} className="flex items-center gap-0.5 self-start text-body-sm font-semibold text-primary hover:underline">
-          {items.length > shown.length ? `Ver ${items.length - shown.length} más` : "Ver disponibilidad"}
+          {items.length > shown.length ? `Ver ${items.length - shown.length} más` : "Ver agotados"}
           <ChevronRight className="size-4" aria-hidden />
         </Link>
       )}

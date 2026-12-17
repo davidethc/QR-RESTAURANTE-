@@ -11,6 +11,8 @@ export type AvailabilityItem = {
   subtitle: string | null;
   imageUrl: string | null;
   available: boolean;
+  /** Lo agotó el inventario (no alcanza un insumo), no una persona. */
+  autoSoldOut: boolean;
 };
 
 type VariantRow = {
@@ -52,7 +54,7 @@ export async function getAvailabilityItems(
       .eq("modifier_groups.restaurant_id", restaurantId),
     supabase
       .from("availability")
-      .select("item_type, item_id, available")
+      .select("item_type, item_id, available, auto_sold_out")
       .eq("restaurant_id", restaurantId),
   ]);
 
@@ -62,6 +64,10 @@ export async function getAvailabilityItems(
 
   const off = new Set(
     flags.data.filter((f) => !f.available).map((f) => `${f.item_type}:${f.item_id}`)
+  );
+
+  const auto = new Set(
+    flags.data.filter((f) => !f.available && f.auto_sold_out).map((f) => `${f.item_type}:${f.item_id}`)
   );
 
   const variantItems: AvailabilityItem[] = (
@@ -77,6 +83,7 @@ export async function getAvailabilityItems(
       subtitle: v.products?.categories?.name ?? null,
       imageUrl: v.products?.image_url ?? null,
       available: !off.has(key),
+      autoSoldOut: auto.has(key),
     };
   });
 
@@ -92,6 +99,7 @@ export async function getAvailabilityItems(
       subtitle: o.modifier_groups?.name ?? null,
       imageUrl: null,
       available: !off.has(key),
+      autoSoldOut: auto.has(key),
     };
   });
 

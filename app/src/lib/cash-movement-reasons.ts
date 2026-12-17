@@ -37,7 +37,7 @@ export const CASH_REASONS: Record<CashDirection, CashReasonOption[]> = {
     },
   ],
   OUT: [
-    { reason: CASH_MOVEMENT_REASON.EXPENSE, label: "Gasto", hint: "Compra menor: hielo, gas, limpieza.", icon: "Receipt", requiresNote: false },
+    { reason: CASH_MOVEMENT_REASON.EXPENSE, label: "Gasto", hint: "Hielo, gas, luz, limpieza, sueldos.", icon: "Receipt", requiresNote: false },
     { reason: CASH_MOVEMENT_REASON.SUPPLIER_PAYMENT, label: "Pago a proveedor", hint: "Le pagas a quien te entrega mercadería.", icon: "Truck", requiresNote: false },
     { reason: CASH_MOVEMENT_REASON.TIPS_PAYOUT, label: "Reparto de propinas", hint: "Entregas las propinas al equipo.", icon: "HandCoins", requiresNote: false },
     { reason: CASH_MOVEMENT_REASON.WITHDRAWAL, label: "Retiro", hint: "Sacas efectivo para guardarlo o depositarlo.", icon: "Landmark", requiresNote: false },

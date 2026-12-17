@@ -57,7 +57,8 @@ monky.com/
 │   │   ├── pantallas-cliente-detalles.md
 │   │   ├── reglas-negocio-mvp.md
 │   │   ├── modelo-datos-definitivo.md
-│   │   └── panel-del-admin.md
+│   │   ├── panel-del-admin.md
+│   │   └── inventario-y-ganancias.md
 │   ├── comparisons/          # Análisis comparativos (problema vs solución)
 │   │   └── problema-vs-solucion.md
 │   ├── syntheses/            # Síntesis cross-referenciadas
@@ -409,7 +410,7 @@ Definiciones en `.claude/agents/` (configuración local, git la ignora). Se abre
    - [ ] Revisión de permisos: cocina no ve tokens ni ventas
 5. **P2 — Roadmap del producto**
    - [ ] Módulo SRI (facturación electrónica) — punto de extensión ya marcado
-   - [ ] Módulo Inventario completo (recetas, costos, waste, stock)
+   - [x] Módulo Inventario (insumos, recetas, compras, conteo, proveedores, gastos y ganancias; sin mermas)
    - [ ] Página de Para Llevar/Delivery y pedidos por WhatsApp
 6. **P3 — Escalabilidad**
    - [ ] Multi-restaurante (SaaS con planes y facturación)

@@ -5,7 +5,7 @@ import { ALL_LINKS, NAV_GROUPS, currentNavLink, isNavLinkActive } from "./nav-li
 describe("menú del panel", () => {
   it("el administrador ve 11 opciones y Caja va primero", () => {
     expect(filterAllowedLinks("ADMIN", ALL_LINKS).map((l) => l.label)).toEqual([
-      "Caja", "Mesas", "Cocina", "Pedidos", "Disponibilidad", "Hoy", "Ventas", "Clientes", "Carta", "Personal", "Configuración",
+      "Caja", "Mesas", "Cocina", "Pedidos", "Hoy", "Ventas", "Clientes", "Inventario", "Carta", "Personal", "Configuración",
     ]);
   });
 
@@ -13,6 +13,11 @@ describe("menú del panel", () => {
     const links = NAV_GROUPS.flatMap((g) => g.links);
     expect(filterAllowedLinks("WAITER", links).map((l) => l.href)).toEqual(["/tables"]);
     expect(filterAllowedLinks("KITCHEN", links).map((l) => l.href)).toEqual(["/kitchen"]);
+  });
+
+  it("los agotados y las compras marcan Inventario", () => {
+    expect(currentNavLink("/availability")?.label).toBe("Inventario");
+    expect(currentNavLink("/inventory/compras")?.label).toBe("Inventario");
   });
 
   it("el reporte completo marca Ventas y el historial de seguridad marca Configuración", () => {

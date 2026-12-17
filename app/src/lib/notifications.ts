@@ -57,8 +57,11 @@ export const notify = {
       });
       return;
     }
+    // La pista de la conexión solo cuando el mensaje no dice la causa: junto a
+    // "La caja está cerrada" manda a revisar algo que no es el problema.
+    const generic = /^(no (pudimos|se pudo)|algo salió mal|error)/i.test(message);
     toast.error(message, {
-      description: "Comprueba tu conexión e inténtalo nuevamente.",
+      description: generic ? "Comprueba tu conexión e inténtalo nuevamente." : undefined,
       ...AUTO_DISMISS,
     });
   },
