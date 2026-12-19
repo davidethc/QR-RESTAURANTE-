@@ -1,7 +1,7 @@
 "use client";
 
 import { useTransition } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { RangeSelector } from "@/components/shared/range-selector";
 import type { RangePresetKey } from "@/lib/reports-dates";
 import type { ReportRange } from "@/types/reports";
@@ -20,10 +20,12 @@ export function TodayRangeFilter({
 }) {
   const router = useRouter();
   const pathname = usePathname();
+  const panelRange = useSearchParams().get("range");
   const [pending, startTransition] = useTransition();
 
   function handleChange(next: ReportRange, nextPreset: RangePresetKey) {
     const params = new URLSearchParams({ preset: nextPreset });
+    if (panelRange) params.set("range", panelRange);
     if (nextPreset === "custom") {
       params.set("from", next.from);
       params.set("to", next.to);

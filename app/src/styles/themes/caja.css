@@ -56,6 +56,19 @@ body:has([data-caja]) {
     --success-soft-foreground: #166534;
     --success-border: #BBF7D0;
 
+    /* Panel de Hoy y Ventas: tarjetas de color y series de los gráficos. */
+    --panel-violet: linear-gradient(135deg, #4A4D9C 0%, #2B2B5F 100%);
+    --panel-amber: linear-gradient(135deg, #96600F 0%, #BD7526 100%);
+    --panel-green: linear-gradient(135deg, #2F8248 0%, #2A6E3F 100%);
+    --panel-red: linear-gradient(135deg, #9A2C23 0%, #C94A45 100%);
+    --chart-sales: #4B4596;
+    --chart-purchases: #B42318;
+    --chart-trend: #0B7267;
+    --chart-blue: #155EEF;
+    --chart-teal: #0B7267;
+    --chart-orange: #BF4413;
+    --chart-green: #065F46;
+
     --shadow-sm: 0 1px 2px rgb(15 23 42 / 0.05);
     --shadow-md: 0 1px 2px rgb(15 23 42 / 0.04), 0 8px 24px -12px rgb(15 23 42 / 0.14);
     --shadow-lg: 0 12px 32px -16px rgb(15 23 42 / 0.22);
@@ -69,4 +82,26 @@ body:has([data-caja]) {
 [data-caja] ::selection {
     background-color: #BBF7D0;
     color: #052E16;
+}
+
+/* Los gráficos se dibujan una vez al abrir la pantalla. */
+.chart-draw {
+    stroke-dasharray: 1;
+    animation: chart-draw 900ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+.chart-fade {
+    animation: chart-fade 400ms ease-out 350ms both;
+}
+@keyframes chart-draw {
+    from { stroke-dashoffset: 1; }
+    to { stroke-dashoffset: 0; }
+}
+@keyframes chart-fade {
+    from { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .chart-draw,
+    .chart-fade {
+        animation: none;
+    }
 }

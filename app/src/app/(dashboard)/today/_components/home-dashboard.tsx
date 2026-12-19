@@ -1,10 +1,8 @@
 import Link from "next/link";
 import { ChevronRight, CircleHelp } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
 import { DASHBOARD_SERVICE_LABEL, WEEKDAY_SHORT, groupByServiceOption } from "@/lib/home-dashboard";
 import { PAYMENT_METHOD_LABEL } from "@/lib/payment-method-labels";
 import { cn, formatPrice } from "@/lib/utils";
-import type { AvailabilityItem } from "@/lib/queries/availability";
 import type { CustomerSummary } from "@/types/customers";
 import type { ChannelSplit, HomeDashboard, HomeDashboardProduct } from "@/types/home-dashboard";
 
@@ -131,7 +129,7 @@ function WeekdayCard({ data }: { data: HomeDashboard }) {
 
 function ProductsCard({ title, rows, empty }: { title: string; rows: HomeDashboardProduct[]; empty: string }) {
   return (
-    <Card title={title}>
+    <Card title={title} className="sm:col-span-2">
       {rows.length === 0 ? (
         <p className="text-meta text-muted-foreground">{empty}</p>
       ) : (
@@ -147,48 +145,6 @@ function ProductsCard({ title, rows, empty }: { title: string; rows: HomeDashboa
             </li>
           ))}
         </ol>
-      )}
-    </Card>
-  );
-}
-
-/** Sold-out variants or options. Visible to every role: it is operational, not money. */
-export function SoldOutCard({
-  title,
-  items,
-  icon: Icon,
-  moreHref,
-}: {
-  title: string;
-  items: AvailabilityItem[];
-  icon: LucideIcon;
-  moreHref: string | null;
-}) {
-  const shown = items.slice(0, 5);
-  return (
-    <Card title={title}>
-      {items.length === 0 ? (
-        <p className="text-meta text-muted-foreground">Nada agotado.</p>
-      ) : (
-        <ul className="flex flex-col gap-2">
-          {shown.map((item) => (
-            <li key={item.key} className="flex items-center gap-2.5 text-body-sm">
-              <Icon className="size-4 shrink-0 text-money-out" aria-hidden />
-              <span className="min-w-0 flex-1 truncate text-foreground">
-                {item.subtitle ? `${item.title} · ${item.subtitle}` : item.title}
-              </span>
-              <span className="shrink-0 rounded-full bg-money-out-soft px-2 py-0.5 text-caption font-semibold text-money-out-soft-foreground">
-                Agotado
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-      {moreHref && items.length > 0 && (
-        <Link href={moreHref} className="flex items-center gap-0.5 self-start text-body-sm font-semibold text-primary hover:underline">
-          {items.length > shown.length ? `Ver ${items.length - shown.length} más` : "Ver agotados"}
-          <ChevronRight className="size-4" aria-hidden />
-        </Link>
       )}
     </Card>
   );

@@ -11,7 +11,7 @@ export function TodayNewOrder({ canCharge, billingEnabled }: { canCharge: boolea
       canCharge={canCharge}
       billingEnabled={billingEnabled}
       onChargeNow={(tableSessionId, tableLabel) => openCharge({ tableSessionId, tableLabel })}
-      className="min-h-16 rounded-card bg-money-in text-money-in-foreground hover:bg-money-in/90"
+      className="min-h-11 w-auto gap-2 rounded-button px-4 text-body-sm shadow-sm [&>span]:size-5 [&>span]:bg-transparent"
     />
   );
 }

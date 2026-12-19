@@ -43,8 +43,12 @@ function wallClockParts(now: Date, timeZone: string) {
  * del corte, el día comercial sigue siendo el anterior.
  */
 export function businessToday(timezone: string, cutoff: string): string {
-  const now = new Date();
-  const wc = wallClockParts(now, timezone);
+  return businessDate(new Date(), timezone, cutoff);
+}
+
+/** Día comercial al que pertenece un momento (una venta de las 01:00 es del día anterior). */
+export function businessDate(at: Date, timezone: string, cutoff: string): string {
+  const wc = wallClockParts(at, timezone);
   const wallMillis = Date.UTC(wc.year, wc.month - 1, wc.day, wc.hour, wc.minute, wc.second);
   const [ch = 0, cm = 0, cs = 0] = cutoff.split(":").map(Number);
   const cutoffMillis = (ch * 3600 + cm * 60 + cs) * 1000;
