@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
+import { NameForField } from "@/components/shared/name-for-field";
 import { QuantityStepper } from "@/components/shared/quantity-stepper";
 import { posPressable, toneSolid } from "@/components/shared/pos-tone";
 import { useStaffCart } from "@/hooks/use-staff-cart";
@@ -91,6 +92,8 @@ export function OrderBuilder({
   }));
   const [errors, setErrors] = useState<FieldErrors>({});
   const [tableId, setTableId] = useState<string | null>(null);
+  /** Nombre escrito aquí para la mesa; null = se queda el que ya tenga. */
+  const [typedName, setTypedName] = useState<string | null>(null);
   const [ticketOpen, setTicketOpen] = useState(false);
   const [confirmExit, setConfirmExit] = useState(false);
   const [saving, startSaving] = useTransition();
@@ -156,6 +159,7 @@ export function OrderBuilder({
   const { byLine: estimates, discount: promoOff } = useCartPromoEstimate(cart.items, data?.details, categoryOf, promos);
   const total = roundCents(cart.total - promoOff + shipAmount);
   const table = data?.tables.find((t) => t.id === tableId) ?? null;
+  const tableName = typedName ?? table?.customerName ?? "";
 
   function requestClose() {
     if (cart.items.length > 0) setConfirmExit(true);
@@ -220,7 +224,13 @@ export function OrderBuilder({
         notify.error(target.error);
         return;
       }
-      const r = await addTicket({ orderId: target.data.orderId, tableId, items: lines, requestId: requestKey.get() });
+      const r = await addTicket({
+        orderId: target.data.orderId,
+        tableId,
+        items: lines,
+        requestId: requestKey.get(),
+        ...(tableName.trim() !== (table?.customerName ?? "") ? { customerName: tableName.trim() } : {}),
+      });
       if (!r.ok) {
         notify.error(r.error);
         return;
@@ -246,12 +256,16 @@ export function OrderBuilder({
       errors={errors}
       tables={data?.tables ?? []}
       tableId={tableId}
+      tableName={tableName}
       canCharge={canCharge}
       saving={saving}
       onTable={(id) => {
         setTableId(id);
+        // Una mesa que ya tiene nombre lo muestra: no se le pone el de otra.
+        if (data?.tables.find((t) => t.id === id)?.customerName) setTypedName(null);
         setErrors((e) => ({ ...e, table: undefined }));
       }}
+      onTableName={setTypedName}
       onForm={(key, value) => {
         setForm((f) => ({ ...f, [key]: value }));
         setErrors({});
@@ -498,9 +512,11 @@ function TicketPane({
   errors,
   tables,
   tableId,
+  tableName,
   canCharge,
   saving,
   onTable,
+  onTableName,
   onForm,
   onQty,
   onRemove,
@@ -521,9 +537,11 @@ function TicketPane({
   errors: FieldErrors;
   tables: OrderBuilderData["tables"];
   tableId: string | null;
+  tableName: string;
   canCharge: boolean;
   saving: boolean;
   onTable: (id: string) => void;
+  onTableName: (name: string) => void;
   onForm: <K extends keyof CounterFormValues>(key: K, value: CounterFormValues[K]) => void;
   onQty: (id: string, q: number) => void;
   onRemove: (id: string) => void;
@@ -550,16 +568,18 @@ function TicketPane({
                     type="button"
                     role="radio"
                     aria-checked={active}
-                    aria-label={`${t.name ?? `Mesa ${t.number}`}${busy ? ", ocupada" : ", libre"}`}
+                    aria-label={`${t.name ?? `Mesa ${t.number}`}${busy ? ", ocupada" : ", libre"}${t.customerName ? `, a nombre de ${t.customerName}` : ""}`}
                     onClick={() => onTable(t.id)}
                     className={cn(
                       posPressable,
-                      "flex min-h-14 flex-col items-center justify-center rounded-control border-2 text-body font-bold tabular-nums",
+                      "flex min-h-14 min-w-0 flex-col items-center justify-center rounded-control border-2 px-1 text-body font-bold tabular-nums",
                       active ? "border-foreground bg-foreground text-background" : busy ? "border-attention-border bg-attention-soft text-attention-soft-foreground" : "border-border bg-card text-foreground"
                     )}
                   >
                     {t.number}
-                    <span className="text-[0.65rem] font-medium">{busy ? "Ocupada" : "Libre"}</span>
+                    <span className="max-w-full truncate text-[0.65rem] font-medium">
+                      {t.customerName ?? (busy ? "Ocupada" : "Libre")}
+                    </span>
                   </button>
                 );
               })}
@@ -569,6 +589,7 @@ function TicketPane({
                 {errors.table}
               </p>
             )}
+            <NameForField value={tableName} onChange={onTableName} className="mt-3" />
           </section>
         ) : (
           <OrderDetailsForm kind={kind === "delivery" ? "delivery" : "takeaway"} form={form} errors={errors} onChange={onForm} />

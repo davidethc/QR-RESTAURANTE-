@@ -29,6 +29,8 @@ export interface BuilderTable {
   name: string | null;
   status: TableStatus;
   activeTotal: number;
+  /** "A nombre de" que ya tiene la mesa abierta. */
+  customerName: string | null;
 }
 
 export interface OrderBuilderData {
@@ -46,12 +48,22 @@ export async function getOrderBuilderData(): Promise<ActionResult<OrderBuilderDa
   try {
     const session = await getMyRestaurant();
     if (!canTakeOrders(session)) return { ok: false, error: "No autorizado para tomar pedidos." };
-    const [menu, topProducts, details, tables] = await Promise.all([
+    const supabase = await createClient();
+    const [menu, topProducts, details, tables, named] = await Promise.all([
       getPublicMenu(session.restaurant.slug),
       getTopProducts(session.restaurant.id),
       getStaffProductDetails(session.restaurant.id),
       getTablesStatus(session.restaurant.id),
+      supabase
+        .from("table_sessions")
+        .select("table_id, customer_label")
+        .eq("restaurant_id", session.restaurant.id)
+        .eq("status", "ACTIVE")
+        .eq("table_kind", "TABLE")
+        .not("customer_label", "is", null),
     ]);
+    if (named.error) throw named.error;
+    const nameByTable = new Map(named.data.map((s) => [s.table_id, s.customer_label]));
     return {
       ok: true,
       data: {
@@ -61,7 +73,14 @@ export async function getOrderBuilderData(): Promise<ActionResult<OrderBuilderDa
         // Sin qr_token: el constructor no lo necesita y no debe viajar al navegador.
         tables: tables
           .filter((t) => t.status !== "INACTIVE")
-          .map((t) => ({ id: t.id, number: t.number, name: t.name, status: t.status, activeTotal: t.active_total }))
+          .map((t) => ({
+            id: t.id,
+            number: t.number,
+            name: t.name,
+            status: t.status,
+            activeTotal: t.active_total,
+            customerName: nameByTable.get(t.id) ?? null,
+          }))
           .sort((a, b) => a.number - b.number),
       },
     };

@@ -15,7 +15,6 @@ import {
   Split,
   Tag,
   Trash2,
-  UserRound,
   UtensilsCrossed,
   X,
 } from "lucide-react";
@@ -31,6 +30,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
+import { NameForField } from "@/components/shared/name-for-field";
 import { QuantityStepper } from "@/components/shared/quantity-stepper";
 import { SegmentedControl } from "@/components/shared/segmented-control";
 import { posPressable, toneSolid, toneSoft } from "@/components/shared/pos-tone";
@@ -365,19 +365,7 @@ export function StaffOrderBuilder({
             {saveError}
           </p>
         )}
-        <label className="flex min-h-12 items-center gap-2 rounded-control border border-border bg-background px-3 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30">
-          <UserRound className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-          <span className="shrink-0 text-body-sm font-semibold text-foreground">A nombre de</span>
-          <input
-            value={nameFor}
-            onChange={(e) => setNameFor(e.target.value)}
-            maxLength={40}
-            autoComplete="off"
-            autoCapitalize="words"
-            placeholder="Opcional"
-            className="min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-muted-foreground"
-          />
-        </label>
+        <NameForField value={nameFor} onChange={setNameFor} />
         {promoOff > 0 && (
           <p className="flex items-center justify-between gap-2 text-body-sm text-attention-soft-foreground">
             <span className="flex items-center gap-1.5">
