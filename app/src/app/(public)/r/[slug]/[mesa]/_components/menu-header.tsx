@@ -26,8 +26,8 @@ export function splitRestaurantName(name: string): { title: string; tagline: str
  * the page `<h1>`.
  *
  * Without a cover photo it sits on the cream page itself (the old solid
- * green band is gone); with one, the photo goes under a dark gradient and
- * the text turns light. The table plate is the only point where green and
+ * green band is gone); with one, the photo goes under a dark fade (neutral, so the food keeps
+ * its colour) and the text turns light. The table plate is the only point where green and
  * honey touch: an accent works while it stays scarce. Server component:
  * the animation is CSS only.
  */
@@ -67,7 +67,7 @@ export function MenuHeader({
           />
           <span
             aria-hidden
-            className="absolute inset-0 -z-10 bg-gradient-to-t from-primary-dark via-primary-dark/75 to-primary-dark/20"
+            className="absolute inset-0 -z-10 bg-gradient-to-t from-black/85 via-black/45 to-black/10"
           />
         </>
       )}
@@ -75,7 +75,7 @@ export function MenuHeader({
       <div
         className={cn(
           "mx-auto flex w-full max-w-3xl items-end gap-3.5 px-4 pb-3",
-          cover ? "min-h-[184px] pt-16" : "pt-6"
+          cover ? "min-h-[208px] pt-20" : "pt-6"
         )}
       >
         {restaurant.logo_url && (

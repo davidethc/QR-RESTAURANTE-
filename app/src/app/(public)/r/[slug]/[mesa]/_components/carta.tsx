@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import Image from "next/image";
 import { ArrowLeft, Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { CategoryGlyph, Glyph } from "@/components/menu/dish-icon";
@@ -159,6 +160,15 @@ function fromPrice(products: readonly PublicProduct[]) {
   return prices.length > 0 ? Math.min(...prices) : null;
 }
 
+/**
+ * A category's photo: its featured dish with a photo, else its first dish
+ * with one. Categories without photos keep their drawn tile.
+ */
+export function categoryCover(category: PublicCategory): string | null {
+  const withPhoto = category.products.filter((p) => p.image_url);
+  return (withPhoto.find((p) => p.featured) ?? withPhoto[0])?.image_url ?? null;
+}
+
 function countLabel(n: number, categoryName: string) {
   const { tone } = categoryLook(categoryName);
   const drinks = tone === "fresco" || tone === "bar";
@@ -166,9 +176,11 @@ function countLabel(n: number, categoryName: string) {
 }
 
 /**
- * The carta: a tile per category, its icon large and cropped by the
- * corner. The first category (the house's signature) and, when the count is
- * odd, the last one take the full width, so the grid never ends on a hole.
+ * The carta: a tile per category. With a photo, the dish fills the tile
+ * under a dark fade and the name sits on it; without one, its icon large
+ * and cropped by the corner on the category's tone. The first category
+ * (the house's signature) and, when the count is odd, the last one take the
+ * full width, so the grid never ends on a hole.
  */
 export function CategoryGrid({
   categories,
@@ -199,6 +211,58 @@ export function CategoryGrid({
             const { tone } = categoryLook(category.name);
             const from = fromPrice(category.products);
             const soldOut = category.products.every((p) => !p.available);
+            const cover = categoryCover(category);
+            const meta = (
+              <>
+                {countLabel(category.products.length, category.name)}
+                {soldOut ? " · agotado hoy" : from !== null && <> · desde {formatPrice(from)}</>}
+              </>
+            );
+            if (cover) {
+              return (
+                <li key={category.id} className={cn(wide && "col-span-2 md:col-span-3")}>
+                  <button
+                    type="button"
+                    onClick={() => onOpen(category.id)}
+                    className={cn(
+                      "group relative isolate flex w-full flex-col justify-end overflow-hidden rounded-[22px] bg-primary-dark p-4 text-left text-white transition-transform duration-150 ease-out active:scale-[0.97] motion-reduce:transition-none",
+                      wide ? "min-h-[11.5rem] md:min-h-[13rem]" : "aspect-square md:aspect-[5/4]",
+                      pressable
+                    )}
+                  >
+                    <Image
+                      src={cover}
+                      alt=""
+                      fill
+                      sizes={wide ? "(max-width: 768px) 100vw, 768px" : "(max-width: 768px) 50vw, 256px"}
+                      loading={i < 3 ? "eager" : "lazy"}
+                      className={cn(
+                        "-z-20 object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04] motion-reduce:transition-none",
+                        soldOut && "grayscale"
+                      )}
+                    />
+                    <span
+                      aria-hidden
+                      className="absolute inset-0 -z-10 bg-gradient-to-t from-black/80 via-black/35 to-black/0"
+                    />
+                    <span
+                      className={cn(
+                        "font-display font-bold leading-[1.1] text-balance [text-shadow:0_1px_12px_rgb(0_0_0/0.45)]",
+                        wide ? "max-w-[80%] text-title-lg" : "text-title-sm"
+                      )}
+                    >
+                      {category.name}
+                    </span>
+                    {wide && category.description && (
+                      <span className="mt-1 max-w-[80%] text-meta leading-snug text-white/85 line-clamp-2">
+                        {category.description}
+                      </span>
+                    )}
+                    <span className="mt-1.5 text-meta font-semibold tabular-nums text-white/90">{meta}</span>
+                  </button>
+                </li>
+              );
+            }
             return (
               <li key={category.id} className={cn(wide && "col-span-2 md:col-span-3")}>
                 <button
@@ -231,10 +295,7 @@ export function CategoryGrid({
                       {category.description}
                     </span>
                   )}
-                  <span className="mt-2 text-meta font-semibold tabular-nums text-[var(--tone-ink)]">
-                    {countLabel(category.products.length, category.name)}
-                    {soldOut ? " · agotado hoy" : from !== null && <> · desde {formatPrice(from)}</>}
-                  </span>
+                  <span className="mt-2 text-meta font-semibold tabular-nums text-[var(--tone-ink)]">{meta}</span>
                 </button>
               </li>
             );
@@ -269,6 +330,7 @@ export function CategoryPage({
   promos?: Record<string, ProductPromo>;
 }) {
   const { tone } = categoryLook(category.name);
+  const cover = categoryCover(category);
   const stripRef = useRef<HTMLElement | null>(null);
 
   // Keep the current chip in view when arriving or switching. Only the
@@ -328,23 +390,46 @@ export function CategoryPage({
       </div>
 
       <div key={category.id} className="carta-enter mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 pt-4">
-        <header
-          className={cn(
-            `carta-tone-${tone}`,
-            "relative isolate overflow-hidden rounded-[24px] bg-[var(--tone-bg)] px-5 pb-5 pt-6"
-          )}
-        >
-          <CategoryGlyph name={category.name} className="absolute -right-5 -top-3 -z-10 size-40 text-[var(--tone-ink)]" />
-          <h2 className="max-w-[70%] font-display text-title-lg font-bold leading-[1.1] text-foreground text-balance">
-            {category.name}
-          </h2>
-          {category.description && (
-            <p className="mt-2 max-w-[68%] text-body-sm leading-snug text-foreground/80">{category.description}</p>
-          )}
-          <p className="mt-3 text-meta font-semibold tabular-nums text-[var(--tone-ink)]">
-            {countLabel(category.products.length, category.name)}
-          </p>
-        </header>
+        {cover ? (
+          <header className="relative isolate flex min-h-[12.5rem] flex-col justify-end overflow-hidden rounded-[24px] bg-primary-dark px-5 pb-5 pt-16 text-white">
+            <Image
+              src={cover}
+              alt=""
+              fill
+              loading="eager"
+              sizes="(max-width: 768px) 100vw, 768px"
+              className="-z-20 object-cover"
+            />
+            <span aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-t from-black/80 via-black/40 to-black/0" />
+            <h2 className="max-w-[85%] font-display text-title-lg font-bold leading-[1.1] text-balance [text-shadow:0_1px_12px_rgb(0_0_0/0.45)]">
+              {category.name}
+            </h2>
+            {category.description && (
+              <p className="mt-2 max-w-[85%] text-body-sm leading-snug text-white/85">{category.description}</p>
+            )}
+            <p className="mt-3 text-meta font-semibold tabular-nums text-white/90">
+              {countLabel(category.products.length, category.name)}
+            </p>
+          </header>
+        ) : (
+          <header
+            className={cn(
+              `carta-tone-${tone}`,
+              "relative isolate overflow-hidden rounded-[24px] bg-[var(--tone-bg)] px-5 pb-5 pt-6"
+            )}
+          >
+            <CategoryGlyph name={category.name} className="absolute -right-5 -top-3 -z-10 size-40 text-[var(--tone-ink)]" />
+            <h2 className="max-w-[70%] font-display text-title-lg font-bold leading-[1.1] text-foreground text-balance">
+              {category.name}
+            </h2>
+            {category.description && (
+              <p className="mt-2 max-w-[68%] text-body-sm leading-snug text-foreground/80">{category.description}</p>
+            )}
+            <p className="mt-3 text-meta font-semibold tabular-nums text-[var(--tone-ink)]">
+              {countLabel(category.products.length, category.name)}
+            </p>
+          </header>
+        )}
 
         <ul className="flex flex-col divide-y divide-border overflow-hidden rounded-[20px] border border-border bg-card">
           {category.products.map((product) => (
