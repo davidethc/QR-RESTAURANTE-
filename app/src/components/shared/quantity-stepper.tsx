@@ -19,6 +19,7 @@ export function QuantityStepper({
   value,
   onChange,
   min = 1,
+  max,
   label,
   className,
   compact = false,
@@ -26,6 +27,7 @@ export function QuantityStepper({
   value: number;
   onChange: (next: number) => void;
   min?: number;
+  max?: number;
   /** Qué se está contando, para quien navega con lector de pantalla. */
   label?: string;
   className?: string;
@@ -67,6 +69,7 @@ export function QuantityStepper({
         aria-label={label ? `Agregar uno de ${label}` : "Agregar uno"}
         className={cn(size, "rounded-full hover:bg-card")}
         onClick={() => onChange(value + 1)}
+        disabled={max !== undefined && value >= max}
       >
         <Plus className="h-4 w-4" strokeWidth={2.5} />
       </Button>

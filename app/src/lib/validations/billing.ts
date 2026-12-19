@@ -69,6 +69,12 @@ export const paymentItemSchema = z.object({
   quantity: z.coerce.number().int().min(1),
 });
 
+/** A nombre de quién sale la nota de esa persona (cuentas separadas). */
+const payerSchema = z.object({
+  name: z.string().trim().max(80, "El nombre admite hasta 80 letras."),
+  taxId: z.string().trim().max(20, "La cédula o RUC admite hasta 20 números.").optional(),
+});
+
 export const recordPaymentSchema = z
   .object({
     billId: uuid("Cuenta inválida"),
@@ -83,6 +89,7 @@ export const recordPaymentSchema = z
     idempotencyKey: uuid("Falta la clave de idempotencia"),
     cashSessionId: uuid("Caja inválida").optional(),
     autoClose: z.boolean().default(true),
+    payer: payerSchema.optional(),
   })
   .refine(
     (v) =>
@@ -118,6 +125,7 @@ export const recordPaymentsSchema = z.object({
   items: z.array(paymentItemSchema).max(200).optional(),
   requestId: uuid("Falta la clave de idempotencia"),
   autoClose: z.boolean().default(true),
+  payer: payerSchema.optional(),
 });
 
 export const voidPaymentWithRefundSchema = z.object({

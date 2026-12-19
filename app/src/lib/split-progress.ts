@@ -59,3 +59,11 @@ export function equalSplitProgress(total: number, parts: number, paidTotal: numb
 
   return { persons, current, paidCount };
 }
+
+/**
+ * Cuántas personas ya pagaron. Los pagos de un mismo cobro ("Varios métodos")
+ * se guardan con la misma hora exacta y cuentan como una sola.
+ */
+export function chargeCount(bill: { payments: { status: string; received_at: string }[] }): number {
+  return new Set(bill.payments.filter((p) => p.status === "COMPLETED").map((p) => p.received_at)).size;
+}

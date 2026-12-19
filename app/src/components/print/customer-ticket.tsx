@@ -49,6 +49,7 @@ export function CustomerTicket({ settings, bill, framed = true }: { settings: He
       <div className="flex flex-col gap-[0.2em]">
         <p className="text-center font-bold">{title}</p>
         <p>Cuenta #{bill.bill_number}</p>
+        {bill.part_label && <p className="font-bold">{bill.part_label}</p>}
         <p>{bill.place_label}</p>
         <p>{formatTicketDateTime(bill.timestamp, restaurant.timezone)}</p>
       </div>

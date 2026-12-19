@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import { Loader2, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { NO_PAYER, type PayerDraft } from "@/components/shared/payer-fields";
 import { StepIndicator } from "@/components/shared/step-indicator";
 import { notify } from "@/lib/notifications";
 import { attendPaidBillCalls } from "@/lib/actions/waiter-calls";
@@ -11,6 +12,7 @@ import { equalSplitProgress } from "@/lib/split-progress";
 import { SPLIT_MODE, type SplitMode } from "@/config/constants";
 import type { Bill, BillPaymentContext, RecordPaymentResult } from "@/types/billing";
 import { placeWithName } from "@/lib/place-label";
+import { chargeCount } from "@/lib/split-progress";
 import { useChargeAmounts } from "../use-charge-amounts";
 import { CheckoutHeader } from "./checkout-header";
 import { StepAccount } from "./step-account";
@@ -32,9 +34,9 @@ const STEPS = [
  * hoja de cobro que abren Mesas y Pedidos (charge-sheet.tsx):
  *   1. Cuenta: qué se consumió, descuentos, pagos previos y saldo.
  *   2. ¿Cómo pagan?: todo junto, partes iguales (una persona a la vez) o
- *      por productos. Casi siempre es "todo junto", así que "Cobrar" salta
+ *      cuentas separadas (cada quien sus platos, con su nombre y su nota). Casi siempre es "todo junto", así que "Cobrar" salta
  *      directo al método; dividir queda a un toque ("Dividir" abajo a la
- *      izquierda, o el paso en la barra).
+ *      izquierda, el paso en la barra o "Cuentas separadas" en la cuenta).
  *   3. Método: efectivo (con teclado y vuelto), tarjeta o transferencia.
  *   4. Listo: confirmación y "Siguiente persona" si falta alguien.
  *
@@ -66,7 +68,8 @@ export function CheckoutPanel({
   const [loading, setLoading] = useState(true);
   const [step, setStep] = useState<CheckoutStep>("account");
   const [context, setContext] = useState<BillPaymentContext | null>(null);
-  const [selectedItems, setSelectedItems] = useState<Record<string, boolean>>({});
+  const [selectedUnits, setSelectedUnits] = useState<Record<string, number>>({});
+  const [payer, setPayer] = useState<PayerDraft>(NO_PAYER);
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
   const [lastPayment, setLastPayment] = useState<LastPayment | null>(null);
   const [splitPending, startSplit] = useTransition();
@@ -114,7 +117,7 @@ export function CheckoutPanel({
     };
   }, [billId, paymentsCount]);
 
-  const { remainingByItem, paymentItems, suggestedAmount } = useChargeAmounts(bill, selectedItems);
+  const { remainingByItem, paymentItems, suggestedAmount } = useChargeAmounts(bill, selectedUnits);
   const progress = useMemo(
     () =>
       bill && bill.split_mode === SPLIT_MODE.EQUAL
@@ -163,15 +166,26 @@ export function CheckoutPanel({
         return;
       }
       setBill(r.data);
-      setSelectedItems({});
+      setSelectedUnits({});
+      if (mode === SPLIT_MODE.NONE) setPayer(NO_PAYER);
     });
   }
 
-  function handlePaid(result: RecordPaymentResult, info: Omit<LastPayment, "change">) {
+  function handlePaid(result: RecordPaymentResult, info: Pick<LastPayment, "amount" | "tip" | "methodLabel" | "payerName">) {
     setBill(result.bill);
-    setSelectedItems({});
+    setSelectedUnits({});
+    setPayer(NO_PAYER);
     setIdempotencyKey(crypto.randomUUID());
-    setLastPayment({ ...info, change: result.change_amount ?? 0, replayed: result.replayed });
+    setLastPayment({
+      ...info,
+      change: result.change_amount ?? 0,
+      replayed: result.replayed,
+      paymentId: result.payment_id || null,
+      separate: result.bill.split_mode !== SPLIT_MODE.NONE,
+    });
+    if (result.payer_failed) {
+      notify.error("El pago quedó cobrado, pero no se guardó el nombre: la nota sale a consumidor final.");
+    }
     if (result.bill.status === "PAID" || result.bill.status === "CLOSED") {
       void attendPaidBillCalls(tableSessionId);
     }
@@ -233,12 +247,16 @@ export function CheckoutPanel({
             removePending={removePending}
             onBillChange={(b) => {
               setBill(b);
-              setSelectedItems({});
+              setSelectedUnits({});
               setIdempotencyKey(crypto.randomUUID());
             }}
             onRemoveDiscount={handleRemoveDiscount}
             onCloseBill={handleClose}
             onNext={() => setStep(bill.split_mode === SPLIT_MODE.NONE ? "method" : "split")}
+            onSeparate={() => {
+              if (bill.split_mode === SPLIT_MODE.NONE) changeSplit(SPLIT_MODE.ITEMS);
+              setStep("split");
+            }}
           />
         )}
         {effectiveStep === "split" && (
@@ -246,10 +264,15 @@ export function CheckoutPanel({
             bill={bill}
             progress={progress}
             pending={splitPending}
-            selectedItems={selectedItems}
+            selectedUnits={selectedUnits}
             remainingByItem={remainingByItem}
+            itemPayers={context?.itemPayers}
             suggestedAmount={suggestedAmount}
-            onToggleItem={(id, checked) => setSelectedItems((prev) => ({ ...prev, [id]: checked }))}
+            personNumber={chargeCount(bill) + 1}
+            payer={payer}
+            onPayer={setPayer}
+            onSelectUnits={(id, units) => setSelectedUnits((prev) => ({ ...prev, [id]: units }))}
+            onSelectAll={() => setSelectedUnits(remainingByItem)}
             onChangeSplit={changeSplit}
             onBack={() => setStep("account")}
             onNext={() => setStep("method")}
@@ -262,11 +285,13 @@ export function CheckoutPanel({
             paymentItems={paymentItems}
             idempotencyKey={idempotencyKey}
             preferred={context}
+            payer={payer}
+            onPayer={progress ? setPayer : undefined}
             personLabel={
               progress?.current
                 ? `Persona ${progress.current} de ${bill.split_parts}`
                 : bill.split_mode === SPLIT_MODE.ITEMS
-                  ? "Lo que marcaste"
+                  ? payer.name.trim() || `Persona ${chargeCount(bill) + 1}`
                   : null
             }
             onBack={() => setStep("split")}

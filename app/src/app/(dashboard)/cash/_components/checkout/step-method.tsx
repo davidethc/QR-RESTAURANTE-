@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { Banknote, CircleEllipsis, CreditCard, Landmark, Layers, Pencil } from "lucide-react";
 import { AmountKeypad } from "@/components/shared/amount-keypad";
 import { ChoiceCards } from "@/components/shared/choice-card";
+import { PayerFields, type PayerDraft } from "@/components/shared/payer-fields";
 import { posPressable } from "@/components/shared/pos-tone";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -40,6 +41,8 @@ export function StepMethod({
   paymentItems,
   idempotencyKey,
   preferred,
+  payer,
+  onPayer,
   personLabel,
   onBack,
   backLabel,
@@ -50,11 +53,14 @@ export function StepMethod({
   paymentItems?: { order_item_id: string; quantity: number }[];
   idempotencyKey: string;
   preferred: Pick<BillPaymentContext, "preferredMethod" | "paysWithAmount"> | null;
+  payer: PayerDraft;
+  /** Partes iguales: el nombre se escribe aquí (por platos, en el paso anterior). */
+  onPayer?: (next: PayerDraft) => void;
   personLabel: string | null;
   onBack: () => void;
   /** "Dividir" cuando se llegó directo desde la cuenta (todo junto). */
   backLabel?: string;
-  onPaid: (result: RecordPaymentResult, info: Omit<LastPayment, "change">) => void;
+  onPaid: (result: RecordPaymentResult, info: Pick<LastPayment, "amount" | "tip" | "methodLabel" | "payerName">) => void;
 }) {
   const [method, setMethod] = useState<MethodChoice>(preferred?.preferredMethod ?? PAYMENT_METHOD.CASH);
   const [amountText, setAmountText] = useState(() => numberToKeypad(suggestedAmount));
@@ -109,6 +115,8 @@ export function StepMethod({
     setSubmitting(true);
     setError(null);
     const items = paymentItems && paymentItems.length > 0 ? paymentItems : undefined;
+    const payerName = payer.name.trim();
+    const named = payerName || payer.taxId.trim() ? { name: payerName, taxId: payer.taxId.trim() || undefined } : undefined;
     try {
       if (method === "MULTI") {
         const list = (
@@ -126,6 +134,7 @@ export function StepMethod({
           items,
           requestId: multiKey.get(),
           autoClose: true,
+          payer: named,
         });
         if (!r.ok) {
           setError(r.error);
@@ -140,8 +149,9 @@ export function StepMethod({
             replayed: r.data.replayed,
             closed: r.data.closed,
             bill: r.data.bill,
+            payer_failed: r.data.payer_failed,
           },
-          { amount, tip, methodLabel: "Varios métodos" }
+          { amount, tip, methodLabel: "Varios métodos", payerName }
         );
         return;
       }
@@ -155,13 +165,14 @@ export function StepMethod({
         items,
         idempotencyKey,
         autoClose: true,
+        payer: named,
       });
       if (!r.ok) {
         setError(r.error);
         notify.error(r.error);
         return;
       }
-      onPaid(r.data, { amount, tip, methodLabel: PAYMENT_METHOD_LABEL[method] });
+      onPaid(r.data, { amount, tip, methodLabel: PAYMENT_METHOD_LABEL[method], payerName });
     } finally {
       setSubmitting(false);
     }
@@ -199,6 +210,8 @@ export function StepMethod({
                 <Pencil className="size-4" aria-hidden /> Otro monto
               </button>
             </section>
+
+            {onPayer && <PayerFields value={payer} onChange={onPayer} />}
 
             <section aria-labelledby="pay-method" className="flex flex-col gap-3">
               <h3 id="pay-method" className="text-lead font-semibold text-foreground">

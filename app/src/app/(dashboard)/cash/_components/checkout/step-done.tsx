@@ -20,6 +20,11 @@ export interface LastPayment {
   change: number;
   methodLabel: string;
   replayed?: boolean;
+  /** A nombre de quién ("" = consumidor final). */
+  payerName?: string;
+  paymentId?: string | null;
+  /** Cuenta dividida: esta persona tiene su propia nota de venta. */
+  separate?: boolean;
 }
 
 /**
@@ -67,10 +72,19 @@ export function StepDone({
   const printTicket = (
     <Button asChild variant="outline" className="h-14 flex-1 px-5 text-body font-semibold">
       <Link href={`/cash/ticket/${bill.id}?print=1`} target="_blank" rel="noopener noreferrer">
-        <Printer aria-hidden /> Imprimir nota de venta
+        <Printer aria-hidden /> {last?.separate ? "Nota de toda la mesa" : "Imprimir nota de venta"}
       </Link>
     </Button>
   );
+
+  const personNote =
+    last?.separate && last.paymentId ? (
+      <Button asChild variant="outline" className="h-14 w-full px-5 text-body font-semibold">
+        <Link href={`/cash/ticket/${bill.id}?pago=${last.paymentId}&print=1`} target="_blank" rel="noopener noreferrer">
+          <Printer aria-hidden /> Imprimir nota de {last.payerName || "esta persona"}
+        </Link>
+      </Button>
+    ) : null;
 
   const change =
     last && last.change > 0 ? (
@@ -140,13 +154,14 @@ export function StepDone({
             </div>
           </div>
           {change}
+          {personNote}
           {!bill.can_close && <KitchenNotice />}
           {onBillChange && <CustomerPicker bill={bill} onBillChange={onBillChange} />}
           <section aria-labelledby="done-products" className="flex flex-col gap-2">
             <h3 id="done-products" className="text-body font-semibold text-foreground">
               Productos del pedido
             </h3>
-            <ChargeTicket bill={bill} remainingByItem={{}} selectedItems={{}} onToggleItem={() => {}} selectable={false} />
+            <ChargeTicket bill={bill} selectable={false} />
           </section>
           <BillTotals bill={bill} />
           {bill.payments.length > 0 && (
@@ -176,6 +191,7 @@ export function StepDone({
 
         <div className="flex w-full max-w-md flex-col gap-4 text-left">
           {change}
+          {personNote}
 
           {closed && onBillChange && <CustomerPicker bill={bill} onBillChange={onBillChange} />}
 
