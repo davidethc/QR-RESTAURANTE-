@@ -77,7 +77,7 @@ export function OrderDetailsForm({
         </>
       )}
 
-      <Field id="ob-comment" label="Comentario para cocina (opcional)" value={form.generalComment} onChange={(v) => onChange("generalComment", v)} error={errors.general_comment} maxLength={300} />
+      <Field id="ob-comment" label="Nota general para cocina (opcional)" value={form.generalComment} onChange={(v) => onChange("generalComment", v)} error={errors.general_comment} maxLength={300} placeholder="Ej.: todo sin lechuga" />
     </section>
   );
 }

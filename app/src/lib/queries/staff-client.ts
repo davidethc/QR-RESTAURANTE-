@@ -3,7 +3,7 @@
 import { createClient } from "@/lib/supabase/client";
 import { comandaTotal } from "@/lib/kds";
 import { parseStaffCounters, type StaffCounters } from "@/lib/staff-counters";
-import type { KitchenTicketsPayload } from "@/lib/kds";
+import type { KitchenTicket, KitchenTicketsPayload } from "@/lib/kds";
 import type { KitchenTicketsQuery } from "@/lib/validations/kds";
 import type { OrderStatus, CallStatus } from "@/config/constants";
 import type { StaffOrder, StaffWaiterCall } from "@/types/staff";
@@ -90,6 +90,16 @@ export async function readKitchenTickets(
   });
   if (error) throw error;
   return data as unknown as KitchenTicketsPayload;
+}
+
+/** Una comanda por su id, esté en cocina o ya lista; null si no aparece. */
+export async function readKitchenTicket(restaurantId: string, ticketId: string): Promise<KitchenTicket | null> {
+  for (const status of ["pending", "completed"] as const) {
+    const { tickets } = await readKitchenTickets({ restaurantId, status, limit: 200 });
+    const found = tickets.find((t) => t.ticket_id === ticketId);
+    if (found) return found;
+  }
+  return null;
 }
 
 /** Lo que suman los platos vigentes de una comanda (más el envío, en la primera). */

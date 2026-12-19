@@ -30,7 +30,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
-import { NameForField } from "@/components/shared/name-for-field";
+import { ComandaNoteField, NameForField } from "@/components/shared/name-for-field";
 import { QuantityStepper } from "@/components/shared/quantity-stepper";
 import { SegmentedControl } from "@/components/shared/segmented-control";
 import { posPressable, toneSolid, toneSoft } from "@/components/shared/pos-tone";
@@ -116,6 +116,7 @@ export function StaffOrderBuilder({
   const [confirmExit, setConfirmExit] = useState(false);
   const [pulse, setPulse] = useState<string | null>(null);
   const [nameFor, setNameFor] = useState(customerName ?? "");
+  const [note, setNote] = useState("");
 
   // Misma clave mientras el pedido no cambie: reintentar "Enviar" tras un
   // corte de red no duplica la comanda en cocina.
@@ -130,7 +131,7 @@ export function StaffOrderBuilder({
       })),
     [cart.items]
   );
-  const requestKey = useIdempotencyKey(JSON.stringify([orderId, orderLines]));
+  const requestKey = useIdempotencyKey(JSON.stringify([orderId, orderLines, note]));
 
   const available = useMemo(
     () =>
@@ -222,6 +223,7 @@ export function StaffOrderBuilder({
         tableId,
         items: orderLines,
         requestId: requestKey.get(),
+        notes: note,
         ...(trimmedName !== (customerName ?? "") ? { customerName: trimmedName } : {}),
       });
       if (!result.ok) {
@@ -231,6 +233,7 @@ export function StaffOrderBuilder({
       }
       requestKey.renew();
       cart.clear();
+      setNote("");
       setTicketOpen(false);
       notify.success(`Comanda #${result.data.ticketNumber} enviada a cocina`);
       afterMutation();
@@ -369,6 +372,7 @@ export function StaffOrderBuilder({
           </p>
         )}
         <NameForField value={nameFor} onChange={setNameFor} />
+        <ComandaNoteField value={note} onChange={setNote} />
         {promoOff > 0 && (
           <p className="flex items-center justify-between gap-2 text-body-sm text-attention-soft-foreground">
             <span className="flex items-center gap-1.5">
@@ -572,7 +576,7 @@ export function StaffOrderBuilder({
           </>
         ) : (
           <section aria-label="Ya enviado" className="min-h-0 overflow-y-auto overscroll-contain p-3 pb-28 md:p-4 lg:pb-4">
-            <TicketsDetail tableLabel={tableLabel} tickets={tickets} details={details} linePromos={linePromos} canManage={canManageTickets} />
+            <TicketsDetail tickets={tickets} details={details} linePromos={linePromos} canManage={canManageTickets} />
           </section>
         )}
 

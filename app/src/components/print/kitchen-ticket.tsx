@@ -52,6 +52,17 @@ export function KitchenPrintTicket({
         </p>
       </div>
 
+      {ticket.order_notes && (
+        <div className="border-2 border-black px-[0.5em] py-[0.3em] text-center">
+          <p className="text-[0.7em] font-bold uppercase">Nota de toda la comanda</p>
+          {textLines(ticket.order_notes).map((line, i) => (
+            <p key={i} className="text-[1.1em] font-bold uppercase">
+              {line}
+            </p>
+          ))}
+        </div>
+      )}
+
       <Dashed />
 
       <ul className="flex flex-col gap-[0.7em]">
@@ -79,20 +90,6 @@ export function KitchenPrintTicket({
             <span>{ticket.number > 1 ? `Total comanda ${ticket.number}` : "TOTAL"}</span>
             <span className="tabular-nums">{formatPrice(total)}</span>
           </p>
-        </>
-      )}
-
-      {ticket.order_notes && (
-        <>
-          <Dashed />
-          <div>
-            <p className="text-[0.75em] uppercase">Nota del pedido</p>
-            {textLines(ticket.order_notes).map((line, i) => (
-              <p key={i} className="font-bold">
-                {line}
-              </p>
-            ))}
-          </div>
         </>
       )}
 

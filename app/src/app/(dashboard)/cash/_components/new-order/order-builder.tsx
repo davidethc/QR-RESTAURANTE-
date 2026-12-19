@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
-import { NameForField } from "@/components/shared/name-for-field";
+import { ComandaNoteField, NameForField } from "@/components/shared/name-for-field";
 import { QuantityStepper } from "@/components/shared/quantity-stepper";
 import { posPressable, toneSolid } from "@/components/shared/pos-tone";
 import { useStaffCart } from "@/hooks/use-staff-cart";
@@ -96,6 +96,7 @@ export function OrderBuilder({
   const [tableId, setTableId] = useState<string | null>(null);
   /** Nombre escrito aquí para la mesa; null = se queda el que ya tenga. */
   const [typedName, setTypedName] = useState<string | null>(null);
+  const [note, setNote] = useState("");
   const [ticketOpen, setTicketOpen] = useState(false);
   const [confirmExit, setConfirmExit] = useState(false);
   const [saving, startSaving] = useTransition();
@@ -134,7 +135,7 @@ export function OrderBuilder({
       })),
     [cart.items]
   );
-  const requestKey = useIdempotencyKey(JSON.stringify([kind, form, lines, tableId]));
+  const requestKey = useIdempotencyKey(JSON.stringify([kind, form, lines, tableId, note]));
 
   const categories = useMemo(
     () => (data?.categories ?? []).map((c) => ({ ...c, products: c.products.filter((p) => p.available) })).filter((c) => c.products.length > 0),
@@ -232,6 +233,7 @@ export function OrderBuilder({
         tableId,
         items: lines,
         requestId: requestKey.get(),
+        notes: note,
         ...(tableName.trim() !== (table?.customerName ?? "") ? { customerName: tableName.trim() } : {}),
       });
       if (!r.ok) {
@@ -261,6 +263,7 @@ export function OrderBuilder({
       tables={data?.tables ?? []}
       tableId={tableId}
       tableName={tableName}
+      note={note}
       canCharge={canCharge}
       saving={saving}
       onTable={(id) => {
@@ -270,6 +273,7 @@ export function OrderBuilder({
         setErrors((e) => ({ ...e, table: undefined }));
       }}
       onTableName={setTypedName}
+      onNote={setNote}
       onForm={(key, value) => {
         setForm((f) => ({ ...f, [key]: value }));
         setErrors({});
@@ -517,10 +521,12 @@ function TicketPane({
   tables,
   tableId,
   tableName,
+  note,
   canCharge,
   saving,
   onTable,
   onTableName,
+  onNote,
   onForm,
   onQty,
   onRemove,
@@ -542,10 +548,12 @@ function TicketPane({
   tables: OrderBuilderData["tables"];
   tableId: string | null;
   tableName: string;
+  note: string;
   canCharge: boolean;
   saving: boolean;
   onTable: (id: string) => void;
   onTableName: (name: string) => void;
+  onNote: (note: string) => void;
   onForm: <K extends keyof CounterFormValues>(key: K, value: CounterFormValues[K]) => void;
   onQty: (id: string, q: number) => void;
   onRemove: (id: string) => void;
@@ -594,6 +602,7 @@ function TicketPane({
               </p>
             )}
             <NameForField value={tableName} onChange={onTableName} className="mt-3" />
+            <ComandaNoteField value={note} onChange={onNote} className="mt-2" />
           </section>
         ) : (
           <OrderDetailsForm kind={kind === "delivery" ? "delivery" : "takeaway"} form={form} errors={errors} onChange={onForm} />

@@ -271,6 +271,7 @@ export async function addTicket(
     p_items: toRpcItems(parsed.data.items),
     p_request_id: parsed.data.requestId,
     p_table_id: parsed.data.tableId,
+    p_notes: parsed.data.notes || undefined,
   });
   if (error) return dbFailure(error, "addTicket");
 

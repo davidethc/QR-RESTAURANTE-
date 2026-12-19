@@ -142,6 +142,16 @@ export function KdsTicketCard({
         <span className="tabular-nums">Entró {clock(ticket.created_at)}</span>
       </div>
 
+      {ticket.order_notes && (
+        <div className={cn("mx-4 mt-3 flex items-start gap-2 rounded-control border px-3 py-2", toneSoft.attention)}>
+          <MessageSquareWarning aria-hidden className="mt-0.5 size-5 shrink-0" />
+          <p className="text-lg font-semibold leading-snug">
+            <span className="block text-caption font-semibold">Nota de toda la comanda</span>
+            {ticket.order_notes}
+          </p>
+        </div>
+      )}
+
       <ul className="flex flex-1 flex-col divide-y divide-border px-4">
         {ticket.lines.map((l) => (
           <li key={l.id} className="flex gap-3 py-3">
@@ -180,16 +190,6 @@ export function KdsTicketCard({
         ))}
       </ul>
 
-      {ticket.order_notes && (
-        <div className={cn("mx-4 mb-3 flex items-start gap-2 rounded-control border px-3 py-2", toneSoft.attention)}>
-          <MessageSquareWarning aria-hidden className="mt-0.5 size-5 shrink-0" />
-          <p className="text-lg font-semibold leading-snug">
-            <span className="block text-caption font-semibold">Nota del pedido</span>
-            {ticket.order_notes}
-          </p>
-        </div>
-      )}
-
       {(canPrint || canMarkReady) && (
         <div className="flex gap-2 border-t border-border bg-background p-3">
           {canPrint && printer && (
@@ -201,7 +201,7 @@ export function KdsTicketCard({
               className="min-h-12 min-w-0 flex-1 text-body font-semibold"
             >
               {printed ? <CircleCheck aria-hidden className="size-5 text-money-in" /> : <Printer aria-hidden className="size-5" />}
-              {printed ? "Reimprimir" : "Imprimir"}
+              {printed ? "Reimprimir comanda" : "Imprimir comanda"}
             </Button>
           )}
           {canPrint && !printer && (

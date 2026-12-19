@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Check, ChevronDown, CircleCheck, Pencil, Printer, RotateCcw, XCircle, Loader2 } from "lucide-react";
 import {
@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { cancelOrderItem, editOrderItem } from "@/lib/actions/orders";
 import { completeTicket, returnTicketToPreparation } from "@/lib/actions/kds";
+import { useComandaPrinter } from "@/components/print/comanda-printer";
 import { toneSoft } from "@/components/shared/pos-tone";
 import { notify } from "@/lib/notifications";
 import { cn, formatPrice } from "@/lib/utils";
@@ -38,18 +39,17 @@ function hour(iso: string) {
 
 /**
  * Detalle de comandas del pedido: cada una es desplegable y desde ahí se
- * editan sus productos, se cancela un producto con motivo o se imprime.
+ * editan sus productos, se cancela un producto con motivo o se imprime (los
+ * mismos papeles que desde Cocina).
  * Solo el administrador imprime y marca "Comanda lista", que la quita de la
  * pantalla de cocina (cocina solo mira; el mesero solo envía).
  */
 export function TicketsDetail({
-  tableLabel,
   tickets,
   details,
   linePromos,
   canManage = false,
 }: {
-  tableLabel: string;
   tickets: TicketView[];
   details: Record<string, StaffProductDetail>;
   /** Net subtotal and promo snapshot per line (M13); empty until read. */
@@ -62,7 +62,7 @@ export function TicketsDetail({
   const [editMode, setEditMode] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState<TicketItemView | null>(null);
   const [editing, setEditing] = useState<{ ticket: TicketView; item: TicketItemView } | null>(null);
-  const [printId, setPrintId] = useState<string | null>(null);
+  const printer = useComandaPrinter();
   const [marking, startMarking] = useTransition();
 
   function setReady(ticketId: string, ready: boolean) {
@@ -80,16 +80,7 @@ export function TicketsDetail({
     });
   }
 
-  useEffect(() => {
-    if (!printId) return;
-    const done = () => setPrintId(null);
-    window.addEventListener("afterprint", done, { once: true });
-    window.print();
-    return () => window.removeEventListener("afterprint", done);
-  }, [printId]);
-
   if (tickets.length === 0) return null;
-  const printing = tickets.find((t) => t.id === printId);
 
   return (
     <section aria-label="Comandas del pedido">
@@ -132,6 +123,11 @@ export function TicketsDetail({
 
               {isOpen && (
                 <div className="border-t border-border px-4 py-3">
+                  {ticket.notes && (
+                    <p className={cn("mb-3 rounded-control border px-3 py-2 text-body-sm font-semibold", toneSoft.attention)}>
+                      Nota general: {ticket.notes}
+                    </p>
+                  )}
                   <ul className="space-y-2">
                     {ticket.items.map((item) => {
                       const promo = linePromos?.get(item.id);
@@ -223,14 +219,14 @@ export function TicketsDetail({
                     >
                       <Pencil className="size-4" /> Editar productos
                     </Button>
-                    {canManage && (
+                    {canManage && printer && (
                       <Button
                         type="button"
                         variant="outline"
                         className="min-h-11 rounded-control"
-                        onClick={() => setPrintId(ticket.id)}
+                        onClick={() => void printer.printById(ticket.id)}
                       >
-                        <Printer className="size-4" /> Imprimir comanda
+                        <Printer className="size-4" /> {printer.printed.has(ticket.id) ? "Reimprimir comanda" : "Imprimir comanda"}
                       </Button>
                     )}
                   </div>
@@ -289,8 +285,6 @@ export function TicketsDetail({
           }}
         />
       )}
-
-      {printing && <PrintTicket tableLabel={tableLabel} ticket={printing} />}
     </section>
   );
 }
@@ -365,40 +359,5 @@ function CancelItemDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  );
-}
-
-/** Comanda para impresora térmica de 80 mm: solo ella sale al imprimir. */
-function PrintTicket({ tableLabel, ticket }: { tableLabel: string; ticket: TicketView }) {
-  return (
-    <>
-      <style>{`
-        @page { size: 80mm auto; margin: 4mm; }
-        @media print {
-          body * { visibility: hidden !important; }
-          .print-ticket, .print-ticket * { visibility: visible !important; }
-          .print-ticket { position: absolute; left: 0; top: 0; width: 72mm; display: block !important; }
-        }
-      `}</style>
-      <div className="print-ticket hidden font-mono text-[12px] leading-tight text-black">
-        <p className="text-center text-[14px] font-bold">{tableLabel}</p>
-        <p className="text-center">
-          Comanda #{ticket.number} · {hour(ticket.createdAt)}
-        </p>
-        <p className="mb-2 text-center">Por {ticket.authorName ?? "personal"}</p>
-        <hr />
-        {ticket.items
-          .filter((i) => !i.cancelled)
-          .map((i) => (
-            <div key={i.id} className="my-1">
-              <p className="font-bold">
-                {i.quantity} x {i.productName}
-              </p>
-              {i.options.length > 0 && <p>  {i.options.join(", ")}</p>}
-              {i.notes && <p>  {i.notes}</p>}
-            </div>
-          ))}
-      </div>
-    </>
   );
 }

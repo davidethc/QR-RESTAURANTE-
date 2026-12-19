@@ -17,13 +17,16 @@ import { useLiveEvents } from "@/app/(dashboard)/_components/staff-live-provider
 import { KitchenPrintTicket } from "@/components/print/kitchen-ticket";
 import { playAlertSound } from "@/lib/alert-sound";
 import { serviceLabel, type KitchenTicket } from "@/lib/kds";
+import { notify } from "@/lib/notifications";
 import { comandaCopies, printedComandas, type ComandaCopy } from "@/lib/printed-comandas";
-import { readComandaTotal, readKitchenTickets, readPrintingSettings } from "@/lib/queries/staff-client";
+import { readComandaTotal, readKitchenTicket, readKitchenTickets, readPrintingSettings } from "@/lib/queries/staff-client";
 import type { PrintFontSize } from "@/types/printing";
 
 interface ComandaPrinterValue {
   /** Imprime ya, en esta misma pantalla: sin pestaña nueva ni esperar al servidor. */
   print: (ticket: KitchenTicket) => void;
+  /** Igual que `print`, desde una pantalla que solo conoce el id (Mesas). */
+  printById: (ticketId: string) => Promise<void>;
   printed: ReadonlySet<string>;
   /** Este equipo imprime solo cada comanda nueva apenas llega. */
   auto: boolean;
@@ -112,6 +115,15 @@ export function ComandaPrinter({
       });
     },
     [loadSettings]
+  );
+
+  const printById = useCallback(
+    async (ticketId: string) => {
+      const ticket = await readKitchenTicket(restaurantId, ticketId).catch(() => null);
+      if (ticket) print(ticket);
+      else notify.error("No se pudo leer la comanda. Intenta de nuevo.");
+    },
+    [restaurantId, print]
   );
 
   const current = settings ? queue[0] : undefined;
@@ -219,8 +231,8 @@ export function ComandaPrinter({
 
   const setAuto = useCallback((on: boolean) => printedComandas.setAuto(on), []);
   const value = useMemo<ComandaPrinterValue | null>(
-    () => (enabled ? { print, printed: store.printed, auto: store.auto, setAuto } : null),
-    [enabled, print, store.printed, store.auto, setAuto]
+    () => (enabled ? { print, printById, printed: store.printed, auto: store.auto, setAuto } : null),
+    [enabled, print, printById, store.printed, store.auto, setAuto]
   );
 
   return (

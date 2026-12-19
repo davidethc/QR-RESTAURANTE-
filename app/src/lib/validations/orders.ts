@@ -86,6 +86,8 @@ export const addTicketSchema = z
     requestId: z.uuid({ message: "Solicitud inválida. Intenta de nuevo." }),
     /** "A nombre de" de la mesa; undefined = no cambia. */
     customerName: z.string().trim().max(40, { message: "El nombre admite hasta 40 letras." }).optional(),
+    /** Nota general de la comanda: "todo sin lechuga". */
+    notes: z.string().trim().max(200, { message: "La nota admite hasta 200 letras." }).optional(),
   })
   .refine((v) => v.orderId !== null || v.tableId !== undefined, {
     message: "Indica el pedido o la mesa.",
