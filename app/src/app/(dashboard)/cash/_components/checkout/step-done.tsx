@@ -79,12 +79,36 @@ export function StepDone({
 
   const personNote =
     last?.separate && last.paymentId ? (
-      <Button asChild variant="outline" className="h-14 w-full px-5 text-body font-semibold">
+      <Button asChild variant="outline" className="h-auto min-h-14 min-w-0 flex-1 px-4 py-2 text-body font-semibold whitespace-normal">
         <Link href={`/cash/ticket/${bill.id}?pago=${last.paymentId}&print=1`} target="_blank" rel="noopener noreferrer">
           <Printer aria-hidden /> Imprimir nota de {last.payerName || "esta persona"}
         </Link>
       </Button>
     ) : null;
+
+  const viewDetail = (
+    <Button asChild variant="outline" className="h-14 flex-1 px-5 text-body font-semibold">
+      <Link href={`/cash/ticket/${bill.id}`} target="_blank" rel="noopener noreferrer">
+        <FileText aria-hidden /> Ver detalle
+      </Link>
+    </Button>
+  );
+
+  // La nota de esta persona va en el pie, siempre a la vista; lo demás baja aquí.
+  const otherNotes = personNote ? (
+    <div className="flex w-full flex-wrap gap-2">
+      {pendingBalance ? (
+        <Button type="button" variant="outline" className="h-12 flex-1 px-5 text-body-sm font-semibold" onClick={onFinish}>
+          Ver cuenta
+        </Button>
+      ) : (
+        <>
+          {printTicket}
+          {viewDetail}
+        </>
+      )}
+    </div>
+  ) : null;
 
   const change =
     last && last.change > 0 ? (
@@ -99,7 +123,7 @@ export function StepDone({
   const footer = pendingBalance ? (
     <StepFooter
       backLabel="Ver cuenta"
-      onBack={onFinish}
+      onBack={personNote ? undefined : onFinish}
       primaryArrow
       primaryLabel={
         nextPerson ? (
@@ -115,20 +139,20 @@ export function StepDone({
         )
       }
       onPrimary={onNextPerson}
-    />
+    >
+      {personNote}
+    </StepFooter>
   ) : bill.can_close ? (
     <StepFooter primaryLabel="Cerrar cuenta y liberar" onPrimary={onCloseBill} pending={closePending} needsNetwork>
-      {paid && printTicket}
+      {personNote ?? (paid && printTicket)}
     </StepFooter>
   ) : (
     <StepFooter primaryLabel="Listo" primaryTone="neutral" onPrimary={onFinish}>
-      {(closed || paid) && printTicket}
-      {closed && (
-        <Button asChild variant="outline" className="h-14 flex-1 px-5 text-body font-semibold">
-          <Link href={`/cash/ticket/${bill.id}`} target="_blank" rel="noopener noreferrer">
-            <FileText aria-hidden /> Ver detalle
-          </Link>
-        </Button>
+      {personNote ?? (
+        <>
+          {(closed || paid) && printTicket}
+          {closed && viewDetail}
+        </>
       )}
     </StepFooter>
   );
@@ -154,7 +178,7 @@ export function StepDone({
             </div>
           </div>
           {change}
-          {personNote}
+          {otherNotes}
           {!bill.can_close && <KitchenNotice />}
           {onBillChange && <CustomerPicker bill={bill} onBillChange={onBillChange} />}
           <section aria-labelledby="done-products" className="flex flex-col gap-2">
@@ -191,7 +215,7 @@ export function StepDone({
 
         <div className="flex w-full max-w-md flex-col gap-4 text-left">
           {change}
-          {personNote}
+          {otherNotes}
 
           {closed && onBillChange && <CustomerPicker bill={bill} onBillChange={onBillChange} />}
 
