@@ -17,12 +17,13 @@ export function cleanIdentification(raw: string): string {
 }
 
 /**
- * Solo números: hasta 10 es cédula y de 11 a 13 es RUC. Con letras es
- * pasaporte (un pasaporte solo con números se elige a mano).
+ * Vacío o hasta 10 números es cédula (lo más común, por eso es la primera
+ * opción) y de 11 a 13 es RUC. Con letras es pasaporte (un pasaporte solo
+ * con números se elige a mano).
  */
 export function detectIdType(raw: string): IdType {
   const id = cleanIdentification(raw);
-  if (/^\d{1,10}$/.test(id)) return "CEDULA";
+  if (/^\d{0,10}$/.test(id)) return "CEDULA";
   if (/^\d{11,13}$/.test(id)) return "RUC";
   return "PASAPORTE";
 }

@@ -13,6 +13,11 @@ describe("identificación de Ecuador", () => {
     expect(detectIdType("AB123456")).toBe("PASAPORTE");
   });
 
+  it("cliente nuevo: sin escribir nada ya está elegida la cédula", () => {
+    expect(detectIdType("")).toBe("CEDULA");
+    expect(detectIdType("11")).toBe("CEDULA");
+  });
+
   it("cédula: módulo 10 y provincia", () => {
     expect(isValidCedula("1710034065")).toBe(true);
     expect(isValidCedula("1710034066")).toBe(false);
