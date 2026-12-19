@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import {
   Bell,
+  Boxes,
   BellRing,
   CalendarDays,
   ChartColumn,
@@ -29,6 +30,8 @@ import {
 } from "@/lib/queries/staff";
 import { getOpenCashSessionId } from "@/lib/queries/cash";
 import { getAvailabilityItems, type AvailabilityItem } from "@/lib/queries/availability";
+import { getInventoryAlerts } from "@/lib/queries/inventory";
+import { formatQuantity } from "@/lib/inventory";
 import { getHomeDashboard } from "@/lib/queries/home-dashboard";
 import { getReportsTimezoneSettings } from "@/lib/queries/reports";
 import { parseDashboardRange } from "@/lib/home-dashboard";
@@ -69,11 +72,13 @@ export default async function TodayPage({
   }
 
   const canDashboard = hasPermission(session, "reports.view");
-  const [summary, sales, availability, tzSettings] = await Promise.all([
+  const canInventory = canAccessRoute(session, "/inventory");
+  const [summary, sales, availability, tzSettings, lowStock] = await Promise.all([
     getDashboardSummary(restaurantId),
     hasPermission(session, "sales.view") ? getSalesReport(restaurantId, 1) : Promise.resolve(null),
     getAvailabilityItems(restaurantId).catch((): AvailabilityItem[] => []),
     canDashboard ? getReportsTimezoneSettings(restaurantId) : Promise.resolve(null),
+    canInventory ? getInventoryAlerts(restaurantId).catch(() => null) : Promise.resolve(null),
   ]);
   const dashboardRange = tzSettings
     ? parseDashboardRange(params, tzSettings.timezone, tzSettings.business_day_cutoff)
@@ -152,7 +157,20 @@ export default async function TodayPage({
       detail: openBills.count > 0 ? `${formatPrice(Number(openBills.total))} sin cobrar` : "Todas las cuentas cobradas",
       cta: "Cobrar",
     },
-  ].filter((a): a is Exclude<typeof a, false | null> => Boolean(a));
+    lowStock?.enabled && {
+      key: "stock",
+      href: "/inventory",
+      icon: Boxes,
+      tone: "attention" as const,
+      count: lowStock.items.length,
+      title: "Queda poco",
+      detail:
+        lowStock.items.length > 0
+          ? lowStock.items.map((i) => (i.stock_qty > 0 ? `${i.name}: ${formatQuantity(i.stock_qty, i.unit, "short")}` : `Sin ${i.name}`)).join(" · ")
+          : "Hay suficiente de todo",
+      cta: "Comprar",
+    },
+  ].filter((a): a is Exclude<typeof a, false | null | undefined> => Boolean(a));
   const pendingAlerts = alerts.filter((a) => a.count > 0).length;
 
   const actions = [
@@ -160,6 +178,7 @@ export default async function TodayPage({
     canTables && { href: "/tables", icon: LayoutGrid, title: "Mesas", description: "Abrir mesa y tomar pedido", tone: "info" as const },
     canKitchen && { href: "/kitchen", icon: ChefHat, title: "Cocina", description: "Comandas en preparación", tone: "info" as const },
     canCash && { href: "/cash", icon: Wallet, title: "Caja", description: "Cobrar y cerrar turno", tone: "money-in" as const },
+    canInventory && { href: "/inventory", icon: Boxes, title: "Inventario", description: "Stock, compras y recetas", tone: "neutral" as const },
     canSales && { href: "/sales", icon: TrendingUp, title: "Ventas", description: "Lo vendido y por método", tone: "neutral" as const },
   ].filter((a): a is Exclude<typeof a, false> => Boolean(a));
 

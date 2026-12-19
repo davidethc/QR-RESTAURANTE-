@@ -42,11 +42,14 @@ export function AvailabilityList({
   items,
   restaurantId,
   canEditMenu,
+  tabs,
 }: {
   items: AvailabilityItem[];
   restaurantId: string;
   /** Owner/manager: the empty state links to the Carta. */
   canEditMenu: boolean;
+  /** Pestañas de Inventario, solo para quien lo maneja. */
+  tabs: React.ReactNode;
 }) {
   const router = useRouter();
   const [, startTransition] = useTransition();
@@ -154,13 +157,13 @@ export function AvailabilityList({
 
   return (
     <>
-      <section aria-label="Resumen de disponibilidad" className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-border bg-card px-4 py-3 md:px-5">
+      <section aria-label="Resumen de agotados" className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-border bg-card px-4 py-3 md:px-6">
         <div className="flex min-w-0 items-center gap-3 max-md:w-full">
           <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-foreground text-background">
             <PackageCheck className="size-5" aria-hidden />
           </span>
           <div className="min-w-0">
-            <h1 className="text-body font-semibold leading-tight text-foreground">Disponibilidad</h1>
+            <h1 className="text-body font-semibold leading-tight text-foreground">Agotados</h1>
             <p className="text-meta leading-tight text-muted-foreground">Marca lo que hoy no hay</p>
           </div>
         </div>
@@ -172,7 +175,8 @@ export function AvailabilityList({
         </div>
       </section>
 
-      <div className="flex flex-col gap-5 px-4 py-4 md:px-5">
+      <div className="flex flex-col gap-5 px-4 py-4 md:px-6">
+        {tabs}
         <div className="flex flex-col gap-3 rounded-card border border-border bg-card p-3 shadow-sm">
           <div className="flex flex-wrap items-center gap-3">
             <SegmentedControl<Kind>
@@ -373,7 +377,7 @@ function ItemCard({
         <p className="line-clamp-2 wrap-anywhere text-body-sm font-semibold leading-snug text-foreground">{item.title}</p>
         <p className={cn("mt-0.5 flex items-center gap-1 text-caption font-semibold", on ? "text-money-in-soft-foreground" : "text-money-out-soft-foreground")}>
           {on ? <CheckCircle2 className="size-3.5" aria-hidden /> : <XCircle className="size-3.5" aria-hidden />}
-          {on ? "Disponible" : "Agotado"}
+          {on ? "Disponible" : item.autoSoldOut ? "Agotado · faltan insumos" : "Agotado"}
         </p>
       </div>
       <button

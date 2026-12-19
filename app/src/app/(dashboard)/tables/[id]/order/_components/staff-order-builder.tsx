@@ -508,7 +508,7 @@ export function StaffOrderBuilder({
                 <div className="flex flex-col items-center gap-3 rounded-card border-2 border-dashed border-border bg-card px-6 py-10 text-center">
                   <p className="text-body font-semibold text-foreground">{results ? "Sin resultados" : "No hay productos disponibles"}</p>
                   <p className="text-body-sm text-muted-foreground">
-                    {results ? `Ningún producto coincide con “${query}”.` : "Revisa la disponibilidad de la carta."}
+                    {results ? `Ningún producto coincide con “${query}”.` : "Todo está marcado como agotado."}
                   </p>
                   {results ? (
                     <button
@@ -523,7 +523,7 @@ export function StaffOrderBuilder({
                       href="/availability"
                       className={cn(posPressable, "flex min-h-12 items-center rounded-button border-2 border-border bg-card px-4 text-body-sm font-semibold hover:bg-muted")}
                     >
-                      Ir a Disponibilidad
+                      Ver agotados
                     </Link>
                   )}
                 </div>

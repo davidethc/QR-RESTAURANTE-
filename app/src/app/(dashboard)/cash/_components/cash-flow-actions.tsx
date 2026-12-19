@@ -9,8 +9,13 @@ import { CashFlowButton, CashFlowDialog } from "./cash-flow-dialog";
  * varias cajas abiertas, el movimiento va a la caja elegida (`sessionId`).
  */
 export function CashFlowActions({
+  restaurantId,
+  canPurchase,
   session,
 }: {
+  restaurantId: string;
+  /** Puede registrar compras: en "Pago a proveedor" se le ofrece ese camino. */
+  canPurchase: boolean;
   session: { id: string; name: string } | null;
 }) {
   const [direction, setDirection] = useState<CashDirection | null>(null);
@@ -21,6 +26,8 @@ export function CashFlowActions({
       {session && (
         <CashFlowDialog
           direction={direction}
+          restaurantId={restaurantId}
+          canPurchase={canPurchase}
           cashSessionId={session.id}
           registerName={session.name}
           onOpenChange={(open) => !open && setDirection(null)}

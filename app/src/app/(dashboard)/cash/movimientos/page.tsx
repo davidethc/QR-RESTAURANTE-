@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { ArrowDownCircle, ArrowUpCircle, ArrowLeftRight } from "lucide-react";
+import { canAccessRoute } from "@/lib/permissions";
 import { requireRouteAccess } from "@/lib/auth/require-route-access";
 import { getMyRestaurant } from "@/lib/queries/staff";
 import { getLastCashFloat, listCashMovements } from "@/lib/actions/cash";
@@ -52,7 +53,7 @@ export default async function MovementsPage({ searchParams }: { searchParams: Pr
         action={
           openSessions.length > 0 ? (
             <div className="flex flex-wrap gap-2">
-              <CashFlowActions session={openSessions[0]} />
+              <CashFlowActions restaurantId={session.restaurant.id} canPurchase={canAccessRoute(session, "/inventory")} session={openSessions[0]} />
             </div>
           ) : undefined
         }

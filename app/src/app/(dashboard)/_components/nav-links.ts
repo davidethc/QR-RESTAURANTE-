@@ -1,9 +1,9 @@
 import {
+  Boxes,
   ChefHat,
   ClipboardList,
   Home,
   LayoutGrid,
-  PackageX,
   Contact,
   Settings,
   TrendingUp,
@@ -15,8 +15,8 @@ import {
 
 /**
  * `also`: pantallas que se abren desde esta y la dejan marcada en el menú
- * (el reporte completo sale de Ventas, el historial de seguridad de
- * Configuración). Así el menú tiene menos opciones y nadie se pierde.
+ * (el reporte completo sale de Ventas, los agotados de Inventario, el
+ * historial de seguridad de Configuración). Así el menú tiene menos opciones y nadie se pierde.
  */
 export type NavLink = { href: string; label: string; icon: LucideIcon; also?: readonly string[] };
 
@@ -28,7 +28,6 @@ export const NAV_GROUPS: readonly { label: string; links: readonly NavLink[] }[]
       { href: "/tables", label: "Mesas", icon: LayoutGrid },
       { href: "/kitchen", label: "Cocina", icon: ChefHat },
       { href: "/orders", label: "Pedidos", icon: ClipboardList },
-      { href: "/availability", label: "Disponibilidad", icon: PackageX },
     ],
   },
   {
@@ -37,20 +36,19 @@ export const NAV_GROUPS: readonly { label: string; links: readonly NavLink[] }[]
       { href: "/today", label: "Hoy", icon: Home },
       { href: "/sales", label: "Ventas", icon: TrendingUp, also: ["/reports"] },
       { href: "/customers", label: "Clientes", icon: Contact },
+      { href: "/inventory", label: "Inventario", icon: Boxes, also: ["/availability"] },
       { href: "/menu", label: "Carta", icon: UtensilsCrossed },
-      { href: "/staff", label: "Personal", icon: Users },
     ],
   },
 ];
 
-export const SETTINGS_LINK: NavLink = {
-  href: "/settings",
-  label: "Configuración",
-  icon: Settings,
-  also: ["/security"],
-};
+/** Lo que se toca de vez en cuando: va aparte, abajo del menú. */
+export const SETTINGS_LINKS: readonly NavLink[] = [
+  { href: "/staff", label: "Personal", icon: Users },
+  { href: "/settings", label: "Configuración", icon: Settings, also: ["/security"] },
+];
 
-export const ALL_LINKS: readonly NavLink[] = [...NAV_GROUPS.flatMap((g) => g.links), SETTINGS_LINK];
+export const ALL_LINKS: readonly NavLink[] = [...NAV_GROUPS.flatMap((g) => g.links), ...SETTINGS_LINKS];
 
 function under(pathname: string, prefix: string): boolean {
   return pathname === prefix || pathname.startsWith(`${prefix}/`);

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowDownToLine,
@@ -20,14 +21,19 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { AmountKeypad } from "@/components/shared/amount-keypad";
+import { ChipGroup } from "@/components/shared/chip-group";
 import { MoneyFlowChip } from "@/components/shared/money-flow-chip";
-import { posPressable, toneSolid } from "@/components/shared/pos-tone";
+import { posPressable, toneSoft, toneSolid } from "@/components/shared/pos-tone";
+import { CASH_MOVEMENT_REASON } from "@/config/constants";
 import { addCashMovement } from "@/lib/actions/cash";
+import { createExpense } from "@/lib/actions/inventory";
 import { CASH_REASONS, movementBlockReason, movementType, type CashDirection, type CashReasonOption } from "@/lib/cash-movement-reasons";
+import { EXPENSE_CATEGORIES, EXPENSE_LABEL } from "@/lib/inventory";
 import { keypadToNumber } from "@/lib/keypad";
 import { notify } from "@/lib/notifications";
 import { newRequestId } from "@/lib/request-id";
 import { cn, formatPrice } from "@/lib/utils";
+import type { ExpenseCategory } from "@/types/inventory";
 
 const ICONS: Record<CashReasonOption["icon"], LucideIcon> = {
   PiggyBank,
@@ -96,11 +102,15 @@ export function CashFlowButton({
  */
 export function CashFlowDialog({
   direction,
+  restaurantId,
+  canPurchase,
   cashSessionId,
   registerName,
   onOpenChange,
 }: {
   direction: CashDirection | null;
+  restaurantId: string;
+  canPurchase: boolean;
   cashSessionId: string;
   registerName: string;
   onOpenChange: (open: boolean) => void;
@@ -112,6 +122,8 @@ export function CashFlowDialog({
           <CashFlowBody
             key={direction}
             direction={direction}
+            restaurantId={restaurantId}
+            canPurchase={canPurchase}
             cashSessionId={cashSessionId}
             registerName={registerName}
             onDone={() => onOpenChange(false)}
@@ -124,11 +136,15 @@ export function CashFlowDialog({
 
 function CashFlowBody({
   direction,
+  restaurantId,
+  canPurchase,
   cashSessionId,
   registerName,
   onDone,
 }: {
   direction: CashDirection;
+  restaurantId: string;
+  canPurchase: boolean;
   cashSessionId: string;
   registerName: string;
   onDone: () => void;
@@ -136,6 +152,7 @@ function CashFlowBody({
   const router = useRouter();
   const options = CASH_REASONS[direction];
   const [option, setOption] = useState<CashReasonOption | null>(options.length === 1 ? options[0] : null);
+  const [category, setCategory] = useState<ExpenseCategory | null>(null);
   const [amountText, setAmountText] = useState("");
   const [note, setNote] = useState("");
   const [key] = useState(() => newRequestId());
@@ -143,7 +160,12 @@ function CashFlowBody({
   const [error, setError] = useState<string | null>(null);
 
   const amount = keypadToNumber(amountText);
-  const block = movementBlockReason(option, amount, note);
+  const isExpense = option?.reason === CASH_MOVEMENT_REASON.EXPENSE;
+  const noteRequired = !!option?.requiresNote || (isExpense && category === "otros");
+  const block =
+    isExpense && !category
+      ? "Elige en qué se gastó."
+      : movementBlockReason(option && { ...option, requiresNote: noteRequired }, amount, note);
   const copy = COPY[direction];
   const tone = direction === "IN" ? "money-in" : "money-out";
 
@@ -151,14 +173,27 @@ function CashFlowBody({
     if (block || !option || pending) return;
     setPending(true);
     setError(null);
-    const r = await addCashMovement({
-      cashSessionId,
-      type: movementType(direction),
-      reason: option.reason,
-      amount,
-      description: note.trim() || undefined,
-      idempotencyKey: key,
-    });
+    // Un gasto lleva categoría y además cuenta en Ganancias; el movimiento de
+    // caja lo crea la misma operación.
+    const r =
+      isExpense && category
+        ? await createExpense({
+            restaurantId,
+            category,
+            amount,
+            paidWith: "cash",
+            description: note.trim() || null,
+            cashSessionId,
+            idempotencyKey: key,
+          })
+        : await addCashMovement({
+            cashSessionId,
+            type: movementType(direction),
+            reason: option.reason,
+            amount,
+            description: note.trim() || undefined,
+            idempotencyKey: key,
+          });
     setPending(false);
     if (!r.ok) {
       setError(r.error);
@@ -168,7 +203,7 @@ function CashFlowBody({
     notify.success(
       r.data.replayed
         ? "Ese movimiento ya estaba registrado"
-        : `${direction === "IN" ? "Entraron" : "Salieron"} ${formatPrice(amount)} · ${option.label}`
+        : `${direction === "IN" ? "Entraron" : "Salieron"} ${formatPrice(amount)} · ${isExpense && category ? EXPENSE_LABEL[category] : option.label}`
     );
     onDone();
     router.refresh();
@@ -206,14 +241,29 @@ function CashFlowBody({
               ))}
             </div>
           </fieldset>
+          {isExpense && (
+            <fieldset className="animate-pos-step motion-reduce:animate-none">
+              <legend className="mb-2 text-body font-semibold text-foreground">¿En qué se gastó?</legend>
+              <ChipGroup label="En qué se gastó" value={category} onChange={setCategory} options={EXPENSE_CATEGORIES} />
+            </fieldset>
+          )}
+          {canPurchase && option?.reason === CASH_MOVEMENT_REASON.SUPPLIER_PAYMENT && (
+            <p className={cn("rounded-card border px-3 py-2.5 text-body-sm", toneSoft.info)}>
+              Si es mercadería del inventario, regístrala en{" "}
+              <Link href="/inventory/compras" className="font-semibold underline underline-offset-2">
+                Compras
+              </Link>
+              : sube el stock y el dinero sale de la caja ahí mismo.
+            </p>
+          )}
           <div>
             <Label htmlFor="flow-note" className="mb-1.5 block text-body-sm font-semibold">
-              Nota{option?.requiresNote ? "" : " (opcional)"}
+              Nota{noteRequired ? "" : " (opcional)"}
             </Label>
             <Textarea
               id="flow-note"
               rows={2}
-              maxLength={300}
+              maxLength={isExpense ? 200 : 300}
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder={direction === "IN" ? "Ej: sencillo del banco" : "Ej: hielo y servilletas"}
