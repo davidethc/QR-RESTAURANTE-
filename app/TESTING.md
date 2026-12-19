@@ -2603,3 +2603,11 @@ Se probó en `raices.strawhatcode.com`, servido por el túnel de Cloudflare, con
 **Comanda en papel:** PDF de 80 mm con fondo blanco: una sola copia, letra grande, con mesa, pedido, hora, quién la tomó y productos.
 
 **Datos:** los pedidos de prueba se borraron. Antes se guardó el respaldo `respaldos/raices-antes-de-limpiar-auditoria.dump`.
+
+---
+
+## 2026-12-18 — Carta con fotos (Raíces)
+
+- 16 fotos que mandó el dueño, recortadas a 4:3 y en WebP (36–207 KB): 15 platos y la portada. Están en el bucket `product-images` del servidor.
+- Probado en la base local y después en el dominio real, con un celular de 390 px: la carta abre en ~3,7 s con la red de prueba, no hay imágenes rotas y el optimizador de Next responde 200.
+- Las categorías con foto muestran la de su plato destacado. Las que no tienen fotos conservan su ícono.

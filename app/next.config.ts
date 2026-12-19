@@ -7,11 +7,15 @@ import type { NextConfig } from "next";
  * tocar este archivo. El host fijo queda solo como respaldo si la variable no
  * está o no es una URL válida.
  */
-function supabaseHostname(): string {
+function supabaseImageHost(): { protocol: "http" | "https"; hostname: string; port?: string } {
   try {
-    return new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").hostname;
+    const url = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "");
+    // http solo para la base local de desarrollo (127.0.0.1:54321).
+    return url.protocol === "http:"
+      ? { protocol: "http", hostname: url.hostname, port: url.port }
+      : { protocol: "https", hostname: url.hostname };
   } catch {
-    return "fvzxfbzujvkkvniyphps.supabase.co";
+    return { protocol: "https", hostname: "fvzxfbzujvkkvniyphps.supabase.co" };
   }
 }
 
@@ -55,12 +59,10 @@ const nextConfig: NextConfig = {
   },
   images: {
     remotePatterns: [
-      {
-        protocol: "https",
-        hostname: supabaseHostname(),
-        pathname: "/storage/v1/object/public/**",
-      },
+      { ...supabaseImageHost(), pathname: "/storage/v1/object/public/**" },
     ],
+    // La base local sirve las fotos desde 127.0.0.1; en línea nunca aplica.
+    ...(supabaseImageHost().protocol === "http" ? { dangerouslyAllowLocalIP: true } : {}),
   },
 };
 
