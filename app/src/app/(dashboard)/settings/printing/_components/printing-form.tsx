@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Bluetooth, ChefHat, Loader2, Receipt, Save, Usb } from "lucide-react";
 import {
@@ -23,6 +23,7 @@ import { SAMPLE_KITCHEN_TICKET, SAMPLE_TICKET_BILL } from "@/components/print/sa
 import { SettingsCard, SettingRow } from "../../_components/settings-card";
 import { savePrintingSettings } from "@/lib/actions/printing";
 import { notify } from "@/lib/notifications";
+import { comandaCopies, printedComandas } from "@/lib/printed-comandas";
 import { FONT_SIZE_OPTIONS, PRINT_TEXT_MAX, isDraftDirty, toDraft, validateDraft } from "@/lib/printing";
 import { cn } from "@/lib/utils";
 import type { PrintFontSize, PrintingDraft, PrintingSettings } from "@/types/printing";
@@ -36,6 +37,11 @@ export function PrintingForm({ restaurantId, settings }: { restaurantId: string;
   const [preview, setPreview] = useState<Preview>("customer");
   const [isPending, startTransition] = useTransition();
   const [pendingHref, setPendingHref] = useState<string | null>(null);
+  const { copies } = useSyncExternalStore(
+    printedComandas.subscribe,
+    printedComandas.getSnapshot,
+    printedComandas.getServerSnapshot
+  );
   const headerId = useId();
   const footerId = useId();
 
@@ -141,7 +147,7 @@ export function PrintingForm({ restaurantId, settings }: { restaurantId: string;
         <SettingsCard
           id="print-kitchen"
           title="Comanda de cocina y barra"
-          help="Se imprime desde cada comanda del tablero de cocina."
+          help="Se imprime desde el aviso de cada comanda nueva o desde Cocina."
           icon={ChefHat}
           tone="attention"
         >
@@ -151,6 +157,24 @@ export function PrintingForm({ restaurantId, settings }: { restaurantId: string;
               options={sizeOptions}
               value={draft.kitchen_ticket_font_size}
               onValueChange={(v: PrintFontSize) => set("kitchen_ticket_font_size", v)}
+              size="md"
+            />
+          </SettingRow>
+          <SettingRow
+            title="Copias por comanda"
+            help="Una la trabaja cocina y la otra queda en caja para cuadrar al cobrar. Se guarda al instante y solo en esta computadora."
+          >
+            <SegmentedControl
+              aria-label="Copias por comanda"
+              options={[
+                { value: "1", label: "Una" },
+                { value: "2", label: "Cocina y caja" },
+              ]}
+              value={copies === 1 ? "1" : "2"}
+              onValueChange={(v) => {
+                printedComandas.setCopies(v === "1" ? 1 : 2);
+                setPreview("kitchen");
+              }}
               size="md"
             />
           </SettingRow>
@@ -207,15 +231,19 @@ export function PrintingForm({ restaurantId, settings }: { restaurantId: string;
           size="md"
         />
         <div className="rounded-card border border-border bg-secondary/40 p-4">
-          <div className="mx-auto w-full max-w-[320px]">
+          <div className="mx-auto flex w-full max-w-[320px] flex-col gap-4">
             {preview === "customer" ? (
               <CustomerTicket settings={liveSettings} bill={SAMPLE_TICKET_BILL} />
             ) : (
-              <KitchenPrintTicket
-                ticket={SAMPLE_KITCHEN_TICKET}
-                fontSize={draft.kitchen_ticket_font_size}
-                timeZone={settings.restaurant.timezone}
-              />
+              comandaCopies(copies).map((copy) => (
+                <KitchenPrintTicket
+                  key={copy ?? "unica"}
+                  ticket={SAMPLE_KITCHEN_TICKET}
+                  copy={copy}
+                  fontSize={draft.kitchen_ticket_font_size}
+                  timeZone={settings.restaurant.timezone}
+                />
+              ))
             )}
           </div>
         </div>

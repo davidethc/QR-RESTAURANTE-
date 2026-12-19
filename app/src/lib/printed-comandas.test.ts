@@ -26,13 +26,24 @@ describe("comandas impresas en este equipo", () => {
 
   it("recuerda las impresas y la preferencia de imprimir al llegar", async () => {
     const store = await load();
-    expect(store.getSnapshot()).toEqual({ printed: new Set(), auto: false });
+    expect(store.getSnapshot()).toEqual({ printed: new Set(), auto: false, copies: 2 });
     store.markPrinted("t1");
     store.setAuto(true);
     expect(store.getSnapshot().printed.has("t1")).toBe(true);
     expect(store.getSnapshot().auto).toBe(true);
     store.setAuto(false);
     expect(store.getSnapshot().auto).toBe(false);
+  });
+
+  it("saca dos copias, cocina primero, y recuerda si este equipo quiere una sola", async () => {
+    const store = await load();
+    const { comandaCopies } = await import("./printed-comandas");
+    expect(comandaCopies(store.getSnapshot().copies)).toEqual(["kitchen", "cash"]);
+    store.setCopies(1);
+    expect(comandaCopies(store.getSnapshot().copies)).toEqual([null]);
+    expect((await load()).getSnapshot().copies).toBe(1);
+    store.setCopies(2);
+    expect((await load()).getSnapshot().copies).toBe(2);
   });
 
   it("solo la primera pestaña reserva el aviso de una comanda", async () => {

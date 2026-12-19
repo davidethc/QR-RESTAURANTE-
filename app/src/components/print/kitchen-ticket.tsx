@@ -1,17 +1,23 @@
 import { formatTicketTime, groupKitchenOptions, kitchenFontPx, textLines } from "@/lib/printing";
 import { serviceLabel, type KitchenTicket } from "@/lib/kds";
+import type { ComandaCopy } from "@/lib/printed-comandas";
 import type { PrintFontSize } from "@/types/printing";
+
+const COPY_LABEL: Record<ComandaCopy, string> = { kitchen: "Cocina", cash: "Copia caja" };
 
 /** Kitchen comanda, black on white, large type: read at arm's length. */
 export function KitchenPrintTicket({
   ticket,
   fontSize,
   timeZone,
+  copy = null,
   framed = true,
 }: {
   ticket: KitchenTicket;
   fontSize: PrintFontSize;
   timeZone: string;
+  /** Quién se queda con este papel; sin valor, la comanda sale sin rótulo. */
+  copy?: ComandaCopy | null;
   framed?: boolean;
 }) {
   const order = ticket.folio ?? ticket.short_code;
@@ -27,6 +33,11 @@ export function KitchenPrintTicket({
       }
     >
       <div className="flex flex-col gap-[0.15em] text-center">
+        {copy && (
+          <p className="mx-auto mb-[0.35em] border-2 border-black px-[0.8em] py-[0.1em] text-[0.85em] font-bold uppercase tracking-wider">
+            {COPY_LABEL[copy]}
+          </p>
+        )}
         <p className="text-[1.5em] font-bold uppercase">{serviceLabel(ticket)}</p>
         {ticket.customer_name && <p className="font-bold">{ticket.customer_name}</p>}
         <p className="text-[0.8em]">
