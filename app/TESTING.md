@@ -2626,3 +2626,5 @@ Probado en un Supabase local con la carta real de 60 platos. No se tocó ninguna
 | Mesero en `/inventory` o llamando a las RPC | sin acceso; las tablas le devuelven 0 filas |
 
 **Errores encontrados y corregidos:** los reportes de ventas contaban platos cancelados; los avisos de error decían siempre "Comprueba tu conexión" aunque la causa fuera otra; "1.200" en un gasto se leía como $1,20.
+
+**Subido a Raíces el 2026-12-18 (16:35):** respaldo previo de la base, migraciones aplicadas sin errores, la app nueva quedó sana (`/api/health` OK, `/login` y la carta 200, `/inventory` pide login) y sin errores en el registro. El inventario queda apagado hasta que la administradora haga el arranque guiado.
