@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * Qué comandas ya salieron por la impresora de ESTE equipo, y si este equipo
- * las imprime solas al llegar. Vive en localStorage (por equipo, no por
+ * Qué comandas ya salieron por la impresora de ESTE equipo, si este equipo las
+ * imprime solas al llegar y cuántas copias saca de cada una. Vive en localStorage (por equipo, no por
  * cuenta): la impresora está conectada a una computadora concreta, la de
  * caja, y es ahí donde importa no imprimir dos veces la misma comanda.
  *
@@ -13,15 +13,29 @@
 const PRINTED_KEY = "monky:comandas-impresas";
 const AUTO_KEY = "monky:comandas-auto";
 const CLAIMED_KEY = "monky:comandas-avisadas";
+const COPIES_KEY = "monky:comandas-copias";
 /** Una comanda impresa se olvida a las 36 h: para entonces ya salió de cocina. */
 const TTL_MS = 36 * 60 * 60 * 1000;
+
+export type ComandaCopies = 1 | 2;
+/** A quién le toca el papel: se imprime arriba para no confundirlos. */
+export type ComandaCopy = "kitchen" | "cash";
+
+/** Dos por defecto: una la trabaja cocina y la otra queda en caja para cuadrar. */
+const DEFAULT_COPIES: ComandaCopies = 2;
 
 export interface PrintedComandas {
   printed: ReadonlySet<string>;
   auto: boolean;
+  copies: ComandaCopies;
 }
 
-const SERVER_SNAPSHOT: PrintedComandas = { printed: new Set(), auto: false };
+/** Papeles que salen por comanda, en orden. Con uno solo no hace falta rótulo. */
+export function comandaCopies(copies: ComandaCopies): (ComandaCopy | null)[] {
+  return copies === 2 ? ["kitchen", "cash"] : [null];
+}
+
+const SERVER_SNAPSHOT: PrintedComandas = { printed: new Set(), auto: false, copies: DEFAULT_COPIES };
 let snapshot: PrintedComandas | null = null;
 const listeners = new Set<() => void>();
 
@@ -43,12 +57,14 @@ function readPrinted(key = PRINTED_KEY): Record<string, number> {
 
 function load(): PrintedComandas {
   let auto = false;
+  let copies: ComandaCopies = DEFAULT_COPIES;
   try {
     auto = window.localStorage.getItem(AUTO_KEY) === "1";
+    if (window.localStorage.getItem(COPIES_KEY) === "1") copies = 1;
   } catch {
     // Sin localStorage (modo privado estricto): nada se recuerda.
   }
-  return { printed: new Set(Object.keys(readPrinted())), auto };
+  return { printed: new Set(Object.keys(readPrinted())), auto, copies };
 }
 
 function emit() {
@@ -57,7 +73,7 @@ function emit() {
 }
 
 function onStorage(e: StorageEvent) {
-  if (e.key === PRINTED_KEY || e.key === AUTO_KEY) emit();
+  if (e.key === PRINTED_KEY || e.key === AUTO_KEY || e.key === COPIES_KEY) emit();
 }
 
 export const printedComandas = {
@@ -107,6 +123,14 @@ export const printedComandas = {
     try {
       if (on) window.localStorage.setItem(AUTO_KEY, "1");
       else window.localStorage.removeItem(AUTO_KEY);
+    } catch {
+      // Sin localStorage no se puede recordar la preferencia.
+    }
+    emit();
+  },
+  setCopies(copies: ComandaCopies) {
+    try {
+      window.localStorage.setItem(COPIES_KEY, String(copies));
     } catch {
       // Sin localStorage no se puede recordar la preferencia.
     }

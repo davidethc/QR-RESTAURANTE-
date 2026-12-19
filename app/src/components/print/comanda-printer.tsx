@@ -17,7 +17,7 @@ import { useLiveEvents } from "@/app/(dashboard)/_components/staff-live-provider
 import { KitchenPrintTicket } from "@/components/print/kitchen-ticket";
 import { playAlertSound } from "@/lib/alert-sound";
 import { serviceLabel, type KitchenTicket } from "@/lib/kds";
-import { printedComandas } from "@/lib/printed-comandas";
+import { comandaCopies, printedComandas, type ComandaCopy } from "@/lib/printed-comandas";
 import { readKitchenTickets, readPrintingSettings } from "@/lib/queries/staff-client";
 import type { PrintFontSize } from "@/types/printing";
 
@@ -28,6 +28,12 @@ interface ComandaPrinterValue {
   /** Este equipo imprime solo cada comanda nueva apenas llega. */
   auto: boolean;
   setAuto: (on: boolean) => void;
+}
+
+/** Un papel por imprimir. */
+interface PrintJob {
+  ticket: KitchenTicket;
+  copy: ComandaCopy | null;
 }
 
 const ComandaPrinterContext = createContext<ComandaPrinterValue | null>(null);
@@ -51,6 +57,9 @@ const FALLBACK_SETTINGS = { fontSize: "normal" as PrintFontSize, timeZone: "Amer
  *   en el aviso), así el administrador puede quedarse en Caja.
  * - Con "Imprimir al llegar" activado en este equipo, la imprime sola. Junto
  *   con Chrome en modo `--kiosk-printing` sale directo, sin diálogo.
+ * - Saca dos papeles por comanda, "Cocina" y "Copia caja" (en Configuración →
+ *   Impresión se deja en uno). Cada papel es una impresión aparte y no un salto
+ *   de página: así la impresora térmica corta entre los dos como siempre.
  * - Recuerda en este equipo qué comandas ya se imprimieron ("Reimprimir").
  */
 export function ComandaPrinter({
@@ -67,7 +76,7 @@ export function ComandaPrinter({
     printedComandas.getSnapshot,
     printedComandas.getServerSnapshot
   );
-  const [queue, setQueue] = useState<KitchenTicket[]>([]);
+  const [queue, setQueue] = useState<PrintJob[]>([]);
   const [settings, setSettings] = useState<typeof FALLBACK_SETTINGS | null>(null);
   const settingsLoading = useRef(false);
 
@@ -82,7 +91,8 @@ export function ComandaPrinter({
   const print = useCallback(
     (ticket: KitchenTicket) => {
       loadSettings();
-      setQueue((q) => (q.some((t) => t.ticket_id === ticket.ticket_id) ? q : [...q, ticket]));
+      const jobs = comandaCopies(printedComandas.getSnapshot().copies).map((copy) => ({ ticket, copy }));
+      setQueue((q) => (q.some((j) => j.ticket.ticket_id === ticket.ticket_id) ? q : [...q, ...jobs]));
     },
     [loadSettings]
   );
@@ -97,8 +107,8 @@ export function ComandaPrinter({
       if (finished) return;
       finished = true;
       root.classList.remove("comanda-printing");
-      printedComandas.markPrinted(current.ticket_id);
-      setQueue((q) => q.filter((t) => t.ticket_id !== current.ticket_id));
+      printedComandas.markPrinted(current.ticket.ticket_id);
+      setQueue((q) => q.filter((j) => j !== current));
     };
     root.classList.add("comanda-printing");
     window.addEventListener("afterprint", finish, { once: true });
@@ -204,7 +214,13 @@ export function ComandaPrinter({
         createPortal(
           <div data-comanda-print>
             <style>{`@page { size: 80mm auto; margin: 0; }`}</style>
-            <KitchenPrintTicket ticket={current} fontSize={settings.fontSize} timeZone={settings.timeZone} framed={false} />
+            <KitchenPrintTicket
+              ticket={current.ticket}
+              copy={current.copy}
+              fontSize={settings.fontSize}
+              timeZone={settings.timeZone}
+              framed={false}
+            />
           </div>,
           document.body
         )}
