@@ -15,7 +15,7 @@ declare
   v_r uuid := (select id from public.restaurants order by (slug = 'monky-qa') desc, created_at limit 1);
   v_owner uuid; v_a uuid; v_pa numeric; v_b uuid; v_pb numeric; v_table uuid; v_session uuid; v_reg uuid;
   v_o uuid; v_o2 uuid; v_item uuid; v_bill uuid; v_req uuid := gen_random_uuid(); v_res jsonb; v_res2 jsonb; v_kds jsonb; v_t jsonb;
-  v_table2 uuid; v_tk jsonb;
+  v_table2 uuid; v_tk jsonb; v_ing uuid;
 begin
   select user_id into v_owner from public.restaurant_members
     where restaurant_id = v_r and role in ('OWNER', 'ADMIN') and status = 'ACTIVE' order by role limit 1;
@@ -81,6 +81,7 @@ begin
   v_res := public.change_order_item(v_item, gen_random_uuid(), 1, null, 'ya no quiere', false);
   insert into _t (test, ok) values
     ('quitar 1 de 3 deja 2 con su nota', (select count(*) = 1 from public.order_items where order_id = v_o and not cancelled and quantity = 2 and notes = 'bien cocido' and subtotal = v_pa * 2)),
+    ('en la cuenta se ve 1 quitado, no 3', (select cancelled and quantity = 1 and subtotal = v_pa from public.order_items where id = v_item)),
     ('el total baja solo en uno', (select total = v_pb + v_pa * 2 from public.orders where id = v_o)),
     ('sin aviso no sale comanda', v_res ->> 'ticket_id' is null and (select count(*) = 3 from public.tickets where order_id = v_o)),
     ('queda en auditoría con el motivo', exists (select 1 from public.audit_logs where entity_id = v_item and metadata ->> 'reason' = 'ya no quiere' and (metadata ->> 'quantity')::int = 1));
@@ -123,6 +124,34 @@ begin
   v_res := public.add_ticket_delivered(null, jsonb_build_array(jsonb_build_object('product_id', v_a, 'quantity', 2)), v_req, v_table2);
   insert into _t (test, ok) values
     ('sin cocina: repetir el envío no duplica', (v_res ->> 'replayed')::boolean and (select total = v_pa * 2 from public.orders where id = v_o));
+
+  -- Inventario: 10 unidades, 2 vendidas; quitar 1 devuelve 1 y cambiar la otra devuelve la otra.
+  perform set_config('role', 'postgres', true);
+  insert into public.ingredients (restaurant_id, name, unit, stock_qty, avg_cost, initialized_at)
+    values (v_r, 'Insumo prueba cambio', 'unit', 10, 1, now()) returning id into v_ing;
+  delete from public.recipe_items where variant_id in (select id from public.product_variants where product_id in (v_a, v_b));
+  delete from public.recipes where product_id in (v_a, v_b);
+  insert into public.recipes (variant_id, product_id, restaurant_id, tracks)
+    select id, product_id, v_r, true from public.product_variants where product_id = v_a;
+  insert into public.recipe_items (variant_id, ingredient_id, restaurant_id, quantity, unit, stock_quantity)
+    select id, v_ing, v_r, 1, 'unit', 1 from public.product_variants where product_id = v_a;
+  insert into public.inventory_settings (restaurant_id, enabled, enabled_at) values (v_r, true, now() - interval '1 hour')
+    on conflict (restaurant_id) do update set enabled = true, enabled_at = excluded.enabled_at;
+  set constraints all immediate;
+  -- Lo vendido antes en esta misma prueba también descuenta: se parte de 10 después de eso.
+  perform public.inventory_sync_order(v_o);
+  update public.ingredients set stock_qty = 10 where id = v_ing;
+  perform set_config('role', 'authenticated', true);
+  v_tk := public.add_ticket_delivered(v_o, jsonb_build_array(jsonb_build_object('product_id', v_a, 'quantity', 2)), gen_random_uuid());
+  insert into _t (test, ok) values ('inventario: vender 2 baja 2', (select stock_qty = 8 from public.ingredients where id = v_ing));
+  select id into v_item from public.order_items where ticket_id = (v_tk ->> 'ticket_id')::uuid;
+  perform public.change_order_item(v_item, gen_random_uuid(), 1, null, 'ya no quiere', false);
+  insert into _t (test, ok) values ('inventario: quitar 1 de 2 devuelve 1', (select stock_qty = 9 from public.ingredients where id = v_ing));
+  select id into v_item from public.order_items where ticket_id = (v_tk ->> 'ticket_id')::uuid and not cancelled;
+  perform public.change_order_item(v_item, gen_random_uuid(), null, jsonb_build_object('product_id', v_b, 'quantity', 1), null, false);
+  insert into _t (test, ok) values ('inventario: cambiar por otro devuelve el que salió', (select stock_qty = 10 from public.ingredients where id = v_ing));
+  select id into v_item from public.order_items where ticket_id = (v_tk ->> 'ticket_id')::uuid and not cancelled;
+  perform public.change_order_item(v_item, gen_random_uuid(), null, null, 'ya no quiere', false);
 
   -- Con una comanda todavía en cocina: esa sigue, la bebida no entra.
   v_tk := public.add_ticket(p_order_id => v_o, p_request_id => gen_random_uuid(),

@@ -702,7 +702,7 @@ function TicketPane({
           </section>
         ) : kind === "target" ? (
           out && (
-            <section aria-labelledby="dish-out" className="mb-4 rounded-card border border-money-out-border bg-money-out-soft p-3 text-money-out-soft-foreground">
+            <section aria-labelledby="dish-out" className="mb-4 rounded-card border border-money-out-border bg-money-out-soft p-3 text-money-out-soft-foreground max-lg:mr-12">
               <h3 id="dish-out" className="text-body-sm font-semibold">
                 Sale
               </h3>

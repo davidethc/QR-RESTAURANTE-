@@ -149,12 +149,18 @@ begin
     v_new_name := (v_built #>> '{lines,0,quantity}') || ' x ' || (v_built #>> '{lines,0,product_name}');
   end if;
 
-  -- 1. Sale la línea entera y, si quedan unidades, vuelven en una línea nueva:
-  --    el inventario devuelve y descuenta por línea, nunca por cantidad.
-  update public.order_items set cancelled = true where id = v_item.id;
-  if v_left > 0 then
+  -- 1. La línea queda cancelada solo con lo que sale y, si quedan unidades,
+  --    siguen en una línea nueva: el inventario devuelve todo lo que bajó la
+  --    línea cancelada y descuenta la nueva.
+  if v_left = 0 then
+    update public.order_items set cancelled = true where id = v_item.id;
+  else
     v_left_disc := public.promo_line_discount(v_item.variant_price, v_left, v_item.promotions);
     v_left_sub  := v_item.unit_price * v_left - v_left_disc;
+    update public.order_items
+    set cancelled = true, quantity = v_out, subtotal = v_item.subtotal - v_left_sub,
+        promo_discount = greatest(v_item.promo_discount - v_left_disc, 0)
+    where id = v_item.id;
     insert into public.order_items (
       order_id, ticket_id, product_id, product_name, quantity, unit_price, subtotal, notes, created_at,
       variant_id, variant_name, variant_price, promo_discount, promotions)

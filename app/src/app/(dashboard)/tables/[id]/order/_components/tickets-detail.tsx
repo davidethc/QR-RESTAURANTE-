@@ -85,6 +85,7 @@ export function TicketsDetail({
       <ul className="space-y-2">
         {tickets.map((ticket) => {
           const isOpen = !closed.has(ticket.id);
+          const emptied = ticket.ready && ticket.items.every((i) => i.cancelled);
           return (
             <li key={ticket.id} className="rounded-card border border-border bg-card shadow-sm">
               <button
@@ -110,7 +111,7 @@ export function TicketsDetail({
                   )}
                 >
                   {ticket.ready ? <CircleCheck aria-hidden className="size-3.5" /> : null}
-                  {ticket.ready ? "Lista" : "En cocina"}
+                  {emptied ? "Sin platos" : ticket.ready ? "Lista" : "En cocina"}
                 </span>
                 <ChevronDown className={cn("size-4 shrink-0 transition-transform", isOpen && "rotate-180")} />
               </button>
@@ -192,7 +193,7 @@ export function TicketsDetail({
                     })}
                   </ul>
                   <div className="mt-3 flex flex-wrap gap-2">
-                    {canManage && (ticket.ready ? (
+                    {canManage && !emptied && (ticket.ready ? (
                       <Button
                         type="button"
                         variant="outline"
