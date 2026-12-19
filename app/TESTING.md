@@ -2719,3 +2719,38 @@ En "Ya enviado" solo se veía "Editar productos", y en Caja "Agregar producto" q
 | Cobro normal sin dividir | igual que antes |
 
 **Subido a Raíces el 2026-12-19 (14:01)**, sin migraciones. `/api/health`, `/login` y la carta responden 200 y los pedidos abiertos siguen intactos.
+
+---
+
+## 2026-12-19 — "Agregar producto" en Caja a pantalla completa y comandas con precio (base local)
+
+La hoja de "Agregar producto" salía más alta que la ventana (hasta 1.882 px en una de 700): el título, el buscador y el botón de cerrar quedaban fuera. La prueba del 14:01 no lo vio porque escribía en un campo que estaba fuera de la pantalla; desde entonces se mide la posición de cada botón. Causa: `data-[side=bottom]:h-auto` de `sheet.tsx` le ganaba al alto que pedía cada pantalla. Ahora abre la misma carta completa de Mesas.
+
+| Prueba | Resultado |
+|---|---|
+| 1366×650, 1024×600, 1280×720, 1920×950 y 800×600 | buscador, Salir y los dos botones dentro de la pantalla y tocables |
+| "Agregar y enviar a cocina" | de $17,50 a $22,00 y una comanda nueva |
+| "Solo agregar · ya lo entregué" | a $22,50 y ninguna comanda |
+| Comanda larga en el celular del mesero (390×740) | "Enviar a cocina" siempre visible |
+| Papeles Cocina y Copia caja | precio de cada plato y total |
+
+**Subido a Raíces el 2026-12-19:** la pantalla completa a las 14:24 y los precios a las 14:33. El primer intento de los precios no compiló en el servidor (faltaba un archivo de prueba en el paquete) y la versión anterior siguió funcionando.
+
+---
+
+## 2026-12-19 — Cambiar, quitar y agregar sin cocina (base local)
+
+Lleva una migración que solo agrega funciones: `20261219150000_cambiar_y_quitar_platos.sql` (`change_order_item` y `add_ticket_delivered`). Prueba SQL: `supabase/tests/cambiar_y_quitar_platos.sql` (30 casos, con ROLLBACK, inventario incluido).
+
+| Prueba | Resultado |
+|---|---|
+| Mesero, celular: Medio cuy → "Cambiar" → mixto | un solo paso; de $10,00 a $15,00; salen los 2 papeles con "YA NO PREPARAR: 1 x Medio cuy" y el plato nuevo |
+| Caja: 2 Medio cuy → "−" → quitar 1 | queda 1; en la cuenta se ve tachado solo el que salió; 2 papeles de aviso |
+| Caja: "Cambiar" | misma carta completa; muestra cuánto sube o baja la cuenta |
+| "Solo corregir la cuenta" | cambia la cuenta y no imprime |
+| Quitar el único plato de la mesa | no deja y explica que se use "Cambiar" o se cancele el pedido |
+| Plato con descuento o ya pagado por alguien | bloqueado, con el motivo |
+| Mesas → "Solo agregar · ya lo entregué" | suma a la mesa, no va a cocina ni imprime; sirve también en una mesa libre |
+| Cuenta abierta en Caja mientras el mesero agrega o cambia | se actualiza sola en menos de 2 s; si ya se estaba cobrando, avisa y vuelve a la cuenta (antes seguía con el total viejo) |
+| Cobro en efectivo después de agregar y cambiar | $17,00 cobrados, cuenta cerrada, un solo pago |
+| Consola del navegador | sin errores |
