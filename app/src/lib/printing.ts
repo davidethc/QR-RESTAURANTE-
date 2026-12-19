@@ -159,6 +159,6 @@ export function hasPromo(line: PromoLineFields): boolean {
 }
 
 /** Label for the ticket title: pre-account while the bill is still open. */
-export function ticketTitle(status: string): "PRE-CUENTA" | "TICKET" {
-  return status === "OPEN" ? "PRE-CUENTA" : "TICKET";
+export function ticketTitle(status: string): "PRE-CUENTA" | "NOTA DE VENTA" {
+  return status === "OPEN" ? "PRE-CUENTA" : "NOTA DE VENTA";
 }

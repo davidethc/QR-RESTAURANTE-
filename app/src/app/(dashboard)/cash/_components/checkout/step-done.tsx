@@ -155,18 +155,20 @@ export function StepDone({
 
   return (
     <>
-      <div className="flex min-h-0 flex-1 flex-col items-center gap-5 overflow-y-auto overscroll-contain px-4 py-8 text-center md:px-6">
-        <span className="flex size-20 shrink-0 items-center justify-center rounded-full bg-money-in text-money-in-foreground shadow-lg animate-pos-pop motion-reduce:animate-none">
-          <Check className="size-11" strokeWidth={3} aria-hidden />
-        </span>
-        <div role="status" className="flex flex-col gap-1">
-          <p className="text-title font-semibold text-foreground">{last?.replayed ? "Ese pago ya estaba registrado" : title}</p>
-          {last && (
-            <p className="text-body text-muted-foreground">
-              {formatPrice(last.amount + last.tip)} en {last.methodLabel.toLowerCase()}
-            </p>
-          )}
-          {detail && <p className="text-body-sm text-muted-foreground">{detail}</p>}
+      <div className="flex min-h-0 flex-1 flex-col items-center gap-4 overflow-y-auto overscroll-contain px-4 py-6 md:px-6">
+        <div className="flex w-full max-w-md items-center gap-4">
+          <span className="flex size-16 shrink-0 items-center justify-center rounded-full bg-money-in text-money-in-foreground shadow-lg animate-pos-pop motion-reduce:animate-none">
+            <Check className="size-9" strokeWidth={3} aria-hidden />
+          </span>
+          <div role="status" className="flex min-w-0 flex-col gap-0.5">
+            <p className="text-title font-semibold text-foreground">{last?.replayed ? "Ese pago ya estaba registrado" : title}</p>
+            {last && (
+              <p className="text-body text-muted-foreground">
+                {formatPrice(last.amount + last.tip)} en {last.methodLabel.toLowerCase()}
+              </p>
+            )}
+            {detail && <p className="text-body-sm text-muted-foreground">{detail}</p>}
+          </div>
         </div>
 
         <div className="flex w-full max-w-md flex-col gap-4 text-left">

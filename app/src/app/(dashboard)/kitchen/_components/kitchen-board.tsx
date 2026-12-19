@@ -147,7 +147,7 @@ export function KitchenBoard({
   return (
     <>
       <StatusStrip
-        className="lg:flex-col lg:items-stretch lg:gap-3 xl:flex-row xl:items-center xl:gap-6"
+        className="lg:flex-col lg:items-stretch lg:gap-3 2xl:flex-row 2xl:items-center 2xl:gap-6"
         status={
           <StatusPill
             tone={count > 0 ? "attention" : "money-in"}

@@ -52,7 +52,7 @@ type StepId = "datos" | "variantes" | "extras" | "foto";
 
 const STEPS: { id: StepId; label: string }[] = [
   { id: "datos", label: "Datos" },
-  { id: "variantes", label: "Variantes" },
+  { id: "variantes", label: "Precio" },
   { id: "extras", label: "Extras" },
   { id: "foto", label: "Foto" },
 ];

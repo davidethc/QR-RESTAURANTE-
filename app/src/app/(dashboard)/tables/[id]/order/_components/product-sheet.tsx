@@ -240,7 +240,7 @@ export function ProductSheet({
           />
         </div>
 
-        <DialogFooter className="items-center gap-3 sm:justify-between">
+        <DialogFooter className="flex-row items-center gap-3 sm:justify-between">
           {sentLine ? (
             <span />
           ) : (
