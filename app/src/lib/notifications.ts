@@ -48,6 +48,10 @@ export const notify = {
   success(message: string) {
     toast.success(message, AUTO_DISMISS);
   },
+  /** Algo cambió por debajo y hay que leerlo: dura más que un "listo". */
+  warning(message: string) {
+    toast.warning(message, { duration: 7000 });
+  },
   error(message: string) {
     if (isSessionExpiredMessage(message)) {
       toast.error("Tu sesión expiró", {

@@ -1,13 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Loader2, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { NO_PAYER, type PayerDraft } from "@/components/shared/payer-fields";
 import { StepIndicator } from "@/components/shared/step-indicator";
+import { useLiveEvents } from "@/app/(dashboard)/_components/staff-live-provider";
 import { notify } from "@/lib/notifications";
+import { formatPrice } from "@/lib/utils";
 import { attendPaidBillCalls } from "@/lib/actions/waiter-calls";
-import { closeBill, getBillPaymentContext, openBill, removeBillDiscount, setBillSplit } from "@/lib/actions/billing";
+import { closeBill, getBill, getBillPaymentContext, openBill, removeBillDiscount, setBillSplit } from "@/lib/actions/billing";
 import { equalSplitProgress } from "@/lib/split-progress";
 import { SPLIT_MODE, type SplitMode } from "@/config/constants";
 import type { Bill, BillPaymentContext, RecordPaymentResult } from "@/types/billing";
@@ -28,6 +30,8 @@ const STEPS = [
   { id: "method", label: "Método" },
   { id: "done", label: "Listo" },
 ];
+
+const LIVE_SYNC_MS = 600;
 
 /**
  * Cobro por pasos (Caja). Mismo flujo en el panel derecho de /cash y en la
@@ -103,6 +107,37 @@ export function CheckoutPanel({
     // eslint-disable-next-line react-hooks/set-state-in-effect
     load();
   }, [load]);
+
+  // El mesero sigue atendiendo mientras la cuenta está abierta aquí: si agrega,
+  // cambia o quita un plato, se relee para no cobrar el total de antes.
+  const current = useRef({ bill, step });
+  useEffect(() => {
+    current.current = { bill, step };
+  });
+  const syncTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => clearTimeout(syncTimer.current ?? undefined), []);
+  useLiveEvents(["orders", "bills"], () => {
+    if (syncTimer.current) return;
+    syncTimer.current = setTimeout(async () => {
+      syncTimer.current = null;
+      const before = current.current.bill;
+      if (!before || before.status !== "OPEN" || current.current.step === "done") return;
+      const r = await getBill(before.id);
+      const now = current.current;
+      if (!r.ok || !now.bill || now.step === "done") return;
+      const samePayments = r.data.payments.length === now.bill.payments.length;
+      // Al elegir el método, un pago nuevo es casi siempre el propio: lo trae
+      // su respuesta, que además lleva a "Listo".
+      if (now.step === "method" && !samePayments) return;
+      const changed = r.data.total !== now.bill.total;
+      if (changed || !samePayments || JSON.stringify(r.data.orders) !== JSON.stringify(now.bill.orders)) setBill(r.data);
+      if (!changed) return;
+      setSelectedUnits({});
+      if (now.step === "account") return;
+      notify.warning(`La cuenta cambió: ahora son ${formatPrice(r.data.total)}`);
+      if (now.step === "method") setStep("account");
+    }, LIVE_SYNC_MS);
+  });
 
   const billId = bill?.id;
   const paymentsCount = bill?.payments.length ?? 0;
