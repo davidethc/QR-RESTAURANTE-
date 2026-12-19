@@ -468,7 +468,11 @@ function ActivateStep({
           <dl className="grid gap-px overflow-hidden rounded-card border border-border bg-border sm:grid-cols-3">
             <Summary label="Insumos" value={String(ingredients.length)} detail={`Valen ${formatPrice(stockValue(ingredients))}`} />
             <Summary label="Platos que descuentan" value={String(tracked.length)} detail={`${recipes.length - tracked.length} no descuentan`} />
-            <Summary label="Lo que más vale" value={topName(ingredients)} detail={topDetail(ingredients)} />
+            {stockValue(ingredients) > 0 ? (
+              <Summary label="Lo que más vale" value={topName(ingredients)} detail={topDetail(ingredients)} />
+            ) : (
+              <Summary label="Costos" value="Aún sin costos" detail="Se llenan solos con cada compra" />
+            )}
           </dl>
           <ToggleRow
             id="setup-auto"
