@@ -2645,3 +2645,19 @@ Probado en la copia local con un mes de ventas inventadas (509 cuentas). Sin mig
 | Casi sin datos (2 cuentas, ningún cliente) | sin huecos: la dona pasa a categorías de platos |
 | Computadora 1366 px y celular 390 px | sin desborde; sin errores en la consola |
 | Cliente nuevo | "Cédula" ya elegida al abrir, también al crearlo desde el cobro |
+
+---
+
+## 2026-12-19 — La comanda sale en dos papeles: "Cocina" y "Copia caja" (base local)
+
+Cada papel es una impresión aparte, no un salto de página, para que la impresora corte entre los dos. Se cambia a una sola copia en Configuración → Impresión, por computadora y sin migración.
+
+| Prueba | Resultado |
+|---|---|
+| Imprimir desde el aviso de "Nueva comanda" | 2 papeles, primero Cocina y luego Copia caja, con el mismo contenido |
+| Reimprimir desde Cocina | 2 papeles |
+| "Imprimir al llegar" activado | 2 papeles sin tocar nada |
+| El navegador no avisa que terminó (`afterprint`) | igual salen los 2 |
+| Configurado en "Una" | 1 papel, sin rótulo, como antes |
+
+**Pendiente en la impresora real:** confirmar que corta entre los dos papeles.
