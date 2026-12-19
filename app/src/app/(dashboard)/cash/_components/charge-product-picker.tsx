@@ -12,6 +12,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { useComandaPrinter } from "@/components/print/comanda-printer";
 import { QuantityStepper } from "@/components/shared/quantity-stepper";
 import { EmptyState } from "@/components/shared/empty-state";
 import { useStaffCart } from "@/hooks/use-staff-cart";
@@ -47,6 +48,7 @@ export function ChargeProductPicker({
   onAdded: (bill: Bill) => void;
 }) {
   const cart = useStaffCart();
+  const printer = useComandaPrinter();
   const hasPromos = useActivePromotions(null).length > 0;
   const [open, setOpen] = useState(false);
   const [menu, setMenu] = useState<{ categories: PublicCategory[]; topProducts: TopProduct[] } | null>(null);
@@ -131,6 +133,7 @@ export function ChargeProductPicker({
           ? "Agregado a la cuenta y enviado a cocina"
           : "Agregado a la cuenta"
     );
+    if (sendToKitchen) void printer?.printSent(result.data.added_order_id);
     onAdded(result.data);
     handleOpenChange(false);
   }

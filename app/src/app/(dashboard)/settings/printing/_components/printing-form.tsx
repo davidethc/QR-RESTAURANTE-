@@ -147,7 +147,7 @@ export function PrintingForm({ restaurantId, settings }: { restaurantId: string;
         <SettingsCard
           id="print-kitchen"
           title="Comanda de cocina y barra"
-          help="Se imprime desde el aviso de cada comanda nueva o desde Cocina."
+          help="Lo que vendes en Caja sale solo al mandarlo. Las de los meseros, desde su aviso o desde Cocina."
           icon={ChefHat}
           tone="attention"
         >

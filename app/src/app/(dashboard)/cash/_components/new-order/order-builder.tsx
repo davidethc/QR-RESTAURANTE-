@@ -16,6 +16,7 @@ import {
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
 import { QuantityStepper } from "@/components/shared/quantity-stepper";
+import { useComandaPrinter } from "@/components/print/comanda-printer";
 import { posPressable, toneSolid } from "@/components/shared/pos-tone";
 import { useStaffCart } from "@/hooks/use-staff-cart";
 import { useIdempotencyKey } from "@/hooks/use-idempotency-key";
@@ -77,6 +78,7 @@ export function OrderBuilder({
   onChargeNow: (tableSessionId: string, label: string) => void;
 }) {
   const router = useRouter();
+  const printer = useComandaPrinter();
   const cart = useStaffCart();
   const allPromos = useActivePromotions(null);
   const isWide = useMediaQuery("(min-width: 1024px)");
@@ -206,6 +208,7 @@ export function OrderBuilder({
       requestKey.renew();
       const label = `${SERVICE_TYPE_LABEL[fields.serviceType]} #${r.data.counter_number}`;
       notify.success(payLater ? `${label} · en cocina, por cobrar` : `${label} · en cocina`);
+      void printer?.printSent(r.data.order_id);
       router.refresh();
       if (!payLater) onChargeNow(r.data.table_session_id, label);
       else onClose();
@@ -227,6 +230,7 @@ export function OrderBuilder({
       }
       requestKey.renew();
       notify.success(`${table?.name ?? `Mesa ${table?.number ?? ""}`} · comanda #${r.data.ticketNumber} en cocina`);
+      void printer?.printSent(r.data.ticketId);
       router.refresh();
       onClose();
     });

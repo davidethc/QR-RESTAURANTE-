@@ -24,6 +24,11 @@ import type { PrintFontSize } from "@/types/printing";
 interface ComandaPrinterValue {
   /** Imprime ya, en esta misma pantalla: sin pestaña nueva ni esperar al servidor. */
   print: (ticket: KitchenTicket) => void;
+  /**
+   * Imprime sola la comanda que se acaba de mandar desde este equipo, sin
+   * esperar el aviso. `id` es el de la comanda o el del pedido.
+   */
+  printSent: (id: string) => Promise<void>;
   printed: ReadonlySet<string>;
   /** Este equipo imprime solo cada comanda nueva apenas llega. */
   auto: boolean;
@@ -45,7 +50,14 @@ export function useComandaPrinter(): ComandaPrinterValue | null {
 
 const NOTICE_MS = 30_000;
 const BACKGROUND_TAB_DELAY_MS = 600;
+/** Tope de `get_kitchen_tickets`: la comanda recién mandada es la última de la lista. */
+const MAX_PENDING = 200;
 const FALLBACK_SETTINGS = { fontSize: "normal" as PrintFontSize, timeZone: "America/Guayaquil" };
+
+const noticeId = (ticketId: string) => `comanda-${ticketId}`;
+
+/** En un celular no hay impresora: la comanda la avisa la computadora de caja. */
+const isPhone = () => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 
 /**
  * Impresora de comandas del administrador (la impresora está en caja).
@@ -55,8 +67,11 @@ const FALLBACK_SETTINGS = { fontSize: "normal" as PrintFontSize, timeZone: "Amer
  *   pestaña nueva que tardaba ~2 s en cargar antes del diálogo.
  * - Avisa de cada comanda nueva desde CUALQUIER pantalla (sonido y "Imprimir"
  *   en el aviso), así el administrador puede quedarse en Caja.
- * - Con "Imprimir al llegar" activado en este equipo, la imprime sola. Junto
- *   con Chrome en modo `--kiosk-printing` sale directo, sin diálogo.
+ * - Lo que se manda desde este equipo (venta de Caja, mesa, producto agregado
+ *   al cobrar) se imprime solo, siempre: quien vende no va a Cocina a imprimir.
+ * - Con "Imprimir al llegar" activado en este equipo, imprime solas también las
+ *   que mandan los meseros.
+ * - Con Chrome en modo `--kiosk-printing` sale directo, sin diálogo.
  * - Saca dos papeles por comanda, "Cocina" y "Copia caja" (en Configuración →
  *   Impresión se deja en uno). Cada papel es una impresión aparte y no un salto
  *   de página: así la impresora térmica corta entre los dos como siempre.
@@ -127,6 +142,8 @@ export function ComandaPrinter({
 
   // ── Comandas nuevas ────────────────────────────────────────────────
   const seen = useRef<Set<string> | null>(null);
+  /** Comandas o pedidos mandados desde aquí: se imprimen solos, no se avisan. */
+  const sent = useRef(new Set<string>());
   const autoRef = useRef(store.auto);
   const printedRef = useRef(store.printed);
   useEffect(() => {
@@ -148,6 +165,7 @@ export function ComandaPrinter({
         return;
       }
       toast.info(`Nueva comanda · ${place}`, {
+        id: noticeId(ticket.ticket_id),
         description,
         duration: NOTICE_MS,
         action: { label: "Imprimir", onClick: () => print(ticket) },
@@ -190,9 +208,37 @@ export function ComandaPrinter({
     for (const t of tickets) {
       if (seen.current.has(t.ticket_id)) continue;
       seen.current.add(t.ticket_id);
+      if (sent.current.has(t.ticket_id) || sent.current.has(t.order_id)) continue;
       announce(t);
     }
   }, [enabled, restaurantId, announce]);
+
+  const printSent = useCallback(
+    async function send(id: string) {
+      if (isPhone()) return;
+      sent.current.add(id);
+      try {
+        const data = await readKitchenTickets({ restaurantId, status: "pending", limit: MAX_PENDING });
+        if (!data.kds_enabled) return;
+        const mine = data.tickets.filter((t) => t.ticket_id === id || t.order_id === id);
+        if (mine.length === 0) throw new Error("La comanda no está en cocina");
+        for (const t of mine) {
+          // El evento en vivo pudo ganarle a la respuesta del pedido: se quita
+          // su aviso, y si ya salió por "Imprimir al llegar" no se repite.
+          printedComandas.claim(t.ticket_id);
+          toast.dismiss(noticeId(t.ticket_id));
+          if (!printedComandas.getSnapshot().printed.has(t.ticket_id)) print(t);
+        }
+      } catch {
+        toast.error("La comanda no se imprimió", {
+          description: "El pedido sí se guardó y está en Cocina.",
+          duration: NOTICE_MS,
+          action: { label: "Imprimir", onClick: () => void send(id) },
+        });
+      }
+    },
+    [restaurantId, print]
+  );
 
   useLiveEvents(["tickets"], check);
   useEffect(() => {
@@ -202,8 +248,8 @@ export function ComandaPrinter({
 
   const setAuto = useCallback((on: boolean) => printedComandas.setAuto(on), []);
   const value = useMemo<ComandaPrinterValue | null>(
-    () => (enabled ? { print, printed: store.printed, auto: store.auto, setAuto } : null),
-    [enabled, print, store.printed, store.auto, setAuto]
+    () => (enabled ? { print, printSent, printed: store.printed, auto: store.auto, setAuto } : null),
+    [enabled, print, printSent, store.printed, store.auto, setAuto]
   );
 
   return (

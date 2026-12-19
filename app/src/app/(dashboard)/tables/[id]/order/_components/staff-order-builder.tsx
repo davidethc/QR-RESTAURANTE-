@@ -31,6 +31,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
+import { useComandaPrinter } from "@/components/print/comanda-printer";
 import { QuantityStepper } from "@/components/shared/quantity-stepper";
 import { SegmentedControl } from "@/components/shared/segmented-control";
 import { posPressable, toneSolid, toneSoft } from "@/components/shared/pos-tone";
@@ -100,6 +101,7 @@ export function StaffOrderBuilder({
   canManageTickets?: boolean;
 }) {
   const router = useRouter();
+  const printer = useComandaPrinter();
   const cart = useStaffCart();
   const promos = useActivePromotions("pos.tables");
   const isWide = useMediaQuery("(min-width: 1024px)");
@@ -231,6 +233,7 @@ export function StaffOrderBuilder({
       cart.clear();
       setTicketOpen(false);
       notify.success(`Comanda #${result.data.ticketNumber} enviada a cocina`);
+      void printer?.printSent(result.data.ticketId);
       router.refresh();
     });
   }

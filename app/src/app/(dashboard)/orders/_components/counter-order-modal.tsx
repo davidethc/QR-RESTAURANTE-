@@ -26,6 +26,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useComandaPrinter } from "@/components/print/comanda-printer";
 import { QuantityStepper } from "@/components/shared/quantity-stepper";
 import { EmptyState } from "@/components/shared/empty-state";
 import { createCounterOrder, updateCounterOrder } from "@/lib/actions/counter-order";
@@ -129,6 +130,7 @@ function ModalBody({
   canCharge: boolean;
 }) {
   const router = useRouter();
+  const printer = useComandaPrinter();
   const { openCharge } = useChargeSheet();
   const cart = useStaffCart();
   const [form, setForm] = useState<CounterFormValues>(() => (editing ? formFromOrder(editing) : EMPTY_FORM));
@@ -233,6 +235,7 @@ function ModalBody({
       if (!result.ok) return applyFailure(result);
       requestKey.renew();
       notify.success(payLater ? "Pedido guardado sin cobrar" : "Pedido guardado");
+      void printer?.printSent(result.data.order_id);
       onOpenChange(false);
       router.refresh();
       if (!payLater && result.data.bill_id) {
