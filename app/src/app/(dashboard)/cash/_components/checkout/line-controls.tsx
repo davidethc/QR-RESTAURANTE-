@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Loader2, Minus, MoreVertical, Pencil, Plus, XCircle } from "lucide-react";
+import { ArrowLeftRight, Loader2, Minus, MoreVertical, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -22,38 +22,39 @@ import { Textarea } from "@/components/ui/textarea";
 import { posPressable } from "@/components/shared/pos-tone";
 import { useIdempotencyKey } from "@/hooks/use-idempotency-key";
 import { addItemsToBill, getBill } from "@/lib/actions/billing";
-import { cancelOrderItem, editOrderItem } from "@/lib/actions/orders";
+import { editOrderItem } from "@/lib/actions/orders";
 import { notify } from "@/lib/notifications";
-import { MAX_REASON_LENGTH, MIN_REASON_LENGTH } from "@/lib/validations/orders";
 import { cn, formatPrice } from "@/lib/utils";
-import type { Bill, BillItem, BillOrder } from "@/types/billing";
+import { placeWithName } from "@/lib/place-label";
+import { TABLE_KIND } from "@/config/constants";
+import type { Bill, BillItem } from "@/types/billing";
+import { RemoveDish, SwapDish, type SentDish } from "../new-order/change-dish";
 
 /**
- * Cantidad (−/+) y menú ⋮ de una línea de la cuenta, solo con las RPC que ya
- * existen y sus mismas reglas:
- *   +  add_items_to_bill: una unidad más como pedido nuevo (igual que
- *      "Agregar producto", con el mismo "Mandar a cocina"). No admite
- *      variantes ni opciones, así que esas líneas no tienen +.
- *   −  no hay RPC para restar una unidad: con cantidad 1 cancela la línea
- *      (cancel_order_item, con motivo); con más, se cancela desde ⋮.
- *   ⋮  Editar nota (edit_order_item) y Cancelar producto (cancel_order_item).
+ * Cantidad (−/+), "Cambiar" y menú ⋮ de una línea de la cuenta:
+ *   +        add_items_to_bill: una unidad más como pedido nuevo (igual que
+ *            "Agregar producto", con el mismo "Mandar a cocina"). No admite
+ *            variantes ni opciones, así que esas líneas no tienen +.
+ *   −        change_order_item sin plato nuevo: quita una unidad o varias.
+ *   Cambiar  change_order_item: sale este plato y entra otro de la carta.
+ *   ⋮        Editar nota (edit_order_item) y Quitar.
  * Cada bloqueo de la base se muestra antes, con su motivo.
  */
 export function LineControls({
   bill,
-  order,
   item,
   onBillChange,
 }: {
   bill: Bill;
-  order: BillOrder;
   item: BillItem;
   onBillChange: (bill: Bill) => void;
 }) {
-  const [dialog, setDialog] = useState<"add" | "note" | "cancel" | null>(null);
-  const cancelBlock = cancelBlockReason(bill, order, item);
+  const [dialog, setDialog] = useState<"add" | "note" | "swap" | "remove" | null>(null);
+  const changeBlock = changeBlockReason(bill, item);
+  const removeBlock = changeBlock ?? (isOnlyDish(bill, item) ? "Es el único producto: usa «Cambiar»." : null);
   const addBlock = addBlockReason(item);
-  const minusBlock = item.quantity > 1 ? "Para quitar unidades, cancela el producto desde el menú ⋮." : cancelBlock;
+  const minusBlock = item.quantity > 1 ? changeBlock : removeBlock;
+  const dish: SentDish = { id: item.id, name: item.product_name, quantity: item.quantity, amount: item.subtotal };
 
   async function reload() {
     const r = await getBill(bill.id);
@@ -67,7 +68,7 @@ export function LineControls({
           label={minusBlock ? `Quitar uno: ${minusBlock}` : `Quitar ${item.product_name}`}
           title={minusBlock ?? undefined}
           disabled={!!minusBlock}
-          onClick={() => setDialog("cancel")}
+          onClick={() => setDialog("remove")}
         >
           <Minus className="size-4" aria-hidden />
         </StepButton>
@@ -83,6 +84,21 @@ export function LineControls({
           <Plus className="size-4" aria-hidden />
         </StepButton>
       </div>
+
+      <button
+        type="button"
+        aria-label={changeBlock ? `Cambiar ${item.product_name}: ${changeBlock}` : `Cambiar ${item.product_name} por otro plato`}
+        title={changeBlock ?? undefined}
+        aria-disabled={!!changeBlock}
+        onClick={changeBlock ? undefined : () => setDialog("swap")}
+        className={cn(
+          posPressable,
+          "flex h-11 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-body-sm font-semibold text-foreground hover:bg-muted",
+          changeBlock && "cursor-not-allowed text-muted-foreground/50 hover:bg-card"
+        )}
+      >
+        <ArrowLeftRight className="size-4" aria-hidden /> Cambiar
+      </button>
 
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
@@ -100,13 +116,13 @@ export function LineControls({
           </DropdownMenuItem>
           <DropdownMenuItem
             className="min-h-11 flex-col items-start gap-0.5 text-money-out-soft-foreground"
-            disabled={!!cancelBlock}
-            onSelect={() => setDialog("cancel")}
+            disabled={!!minusBlock}
+            onSelect={() => setDialog("remove")}
           >
             <span className="flex items-center gap-2">
-              <XCircle className="size-4" aria-hidden /> Cancelar producto
+              <Trash2 className="size-4" aria-hidden /> Quitar de la cuenta
             </span>
-            {cancelBlock && <span className="text-caption text-muted-foreground">{cancelBlock}</span>}
+            {minusBlock && <span className="text-caption text-muted-foreground">{minusBlock}</span>}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -115,18 +131,29 @@ export function LineControls({
         <AddOneDialog bill={bill} item={item} onClose={() => setDialog(null)} onAdded={onBillChange} />
       )}
       {dialog === "note" && <NoteDialog item={item} onClose={() => setDialog(null)} onSaved={reload} />}
-      {dialog === "cancel" && !cancelBlock && <CancelDialog item={item} onClose={() => setDialog(null)} onDone={reload} />}
+      {dialog === "remove" && <RemoveDish dish={dish} onClose={() => setDialog(null)} onDone={reload} />}
+      {dialog === "swap" && (
+        <SwapDish
+          dish={dish}
+          place={placeWithName(bill)}
+          channel={bill.table_kind === TABLE_KIND.COUNTER ? null : "pos.tables"}
+          onClose={() => setDialog(null)}
+          onDone={reload}
+        />
+      )}
     </div>
   );
 }
 
-/** Mismas reglas que cancel_order_item, para avisar antes de intentarlo. */
-function cancelBlockReason(bill: Bill, order: BillOrder, item: BillItem): string | null {
-  if (typeof item.cancelled !== "boolean") return "Cancelar desde Caja todavía no está disponible.";
+/** Mismas reglas que change_order_item, para avisar antes de intentarlo. */
+function changeBlockReason(bill: Bill, item: BillItem): string | null {
   if (bill.discounts.some((d) => d.order_item_id === item.id)) return "Tiene un descuento: quítalo primero.";
-  const alive = order.items.filter((i) => !i.cancelled);
-  if (alive.length <= 1) return "Es el único producto del pedido.";
+  if ((bill.items_paid_qty[item.id] ?? 0) > 0) return "Alguien ya lo pagó: anula ese pago primero.";
   return null;
+}
+
+function isOnlyDish(bill: Bill, item: BillItem): boolean {
+  return !bill.orders.some((o) => o.billable && o.items.some((i) => !i.cancelled && i.id !== item.id));
 }
 
 function addBlockReason(item: BillItem): string | null {
@@ -281,72 +308,6 @@ function NoteDialog({ item, onClose, onSaved }: { item: BillItem; onClose: () =>
           </Button>
           <Button type="button" className="h-11" disabled={pending} onClick={submit}>
             {pending && <Loader2 className="animate-spin" aria-hidden />} Guardar
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function CancelDialog({ item, onClose, onDone }: { item: BillItem; onClose: () => void; onDone: () => Promise<void> }) {
-  const [reason, setReason] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [pending, start] = useTransition();
-
-  function submit() {
-    if (reason.trim().length < MIN_REASON_LENGTH) {
-      setError(`Escribe el motivo (mínimo ${MIN_REASON_LENGTH} caracteres).`);
-      return;
-    }
-    setError(null);
-    start(async () => {
-      const r = await cancelOrderItem(item.id, reason);
-      if (!r.ok) {
-        setError(r.error);
-        return;
-      }
-      await onDone();
-      notify.success("Producto cancelado");
-      onClose();
-    });
-  }
-
-  return (
-    <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>
-            Cancelar {item.quantity} × {item.product_name}
-          </DialogTitle>
-          <DialogDescription>
-            Resta {formatPrice(item.subtotal)} de la cuenta. Queda registrado con el motivo y cocina lo ve cancelado.
-          </DialogDescription>
-        </DialogHeader>
-        <div>
-          <label htmlFor={`cancel-${item.id}`} className="mb-1.5 block text-body-sm font-semibold">
-            Motivo
-          </label>
-          <Textarea
-            id={`cancel-${item.id}`}
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            maxLength={MAX_REASON_LENGTH}
-            rows={2}
-            aria-invalid={!!error}
-            className="rounded-control text-body-sm"
-          />
-          {error && (
-            <p role="alert" className="mt-1.5 text-body-sm font-medium text-destructive">
-              {error}
-            </p>
-          )}
-        </div>
-        <DialogFooter>
-          <Button type="button" variant="outline" className="h-11" disabled={pending} onClick={onClose}>
-            Volver
-          </Button>
-          <Button type="button" variant="destructive" className="h-11" disabled={pending} onClick={submit}>
-            {pending && <Loader2 className="animate-spin" aria-hidden />} Cancelar producto
           </Button>
         </DialogFooter>
       </DialogContent>

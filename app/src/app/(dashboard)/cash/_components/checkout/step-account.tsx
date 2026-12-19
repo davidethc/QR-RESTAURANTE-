@@ -70,7 +70,7 @@ export function StepAccount({
             selectable={false}
             lineActions={
               canManage && open && !blockedReason
-                ? (item, order) => <LineControls bill={bill} order={order} item={item} onBillChange={onBillChange} />
+                ? (item) => <LineControls bill={bill} item={item} onBillChange={onBillChange} />
                 : undefined
             }
           />

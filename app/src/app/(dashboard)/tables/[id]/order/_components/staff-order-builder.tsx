@@ -211,7 +211,7 @@ export function StaffOrderBuilder({
     });
   }
 
-  function handleSave() {
+  function handleSave(sendToKitchen: boolean) {
     if (cart.items.length === 0) {
       setSaveError("Agrega al menos un producto");
       return;
@@ -225,6 +225,7 @@ export function StaffOrderBuilder({
         items: orderLines,
         requestId: requestKey.get(),
         notes: note,
+        sendToKitchen,
         ...(trimmedName !== (customerName ?? "") ? { customerName: trimmedName } : {}),
       });
       if (!result.ok) {
@@ -236,7 +237,7 @@ export function StaffOrderBuilder({
       cart.clear();
       setNote("");
       setTicketOpen(false);
-      notify.success(`Comanda #${result.data.ticketNumber} enviada a cocina`);
+      notify.success(sendToKitchen ? `Comanda #${result.data.ticketNumber} enviada a cocina` : "Agregado a la mesa, sin enviar a cocina");
       afterMutation();
       router.refresh();
     });
@@ -392,11 +393,19 @@ export function StaffOrderBuilder({
         <button
           type="button"
           disabled={saving}
-          onClick={handleSave}
+          onClick={() => handleSave(true)}
           className={cn(posPressable, "flex min-h-14 items-center justify-center gap-2 rounded-button text-lead font-semibold shadow-md", toneSolid.neutral)}
         >
           {saving ? <Loader2 className="size-5 animate-spin" aria-hidden /> : <ChefHat className="size-5" aria-hidden />}
           Enviar a cocina
+        </button>
+        <button
+          type="button"
+          disabled={saving}
+          onClick={() => handleSave(false)}
+          className={cn(posPressable, "flex min-h-12 items-center justify-center rounded-button border-2 border-border bg-card px-3 text-body-sm font-semibold text-foreground hover:bg-muted")}
+        >
+          Solo agregar · ya lo entregué
         </button>
       </div>
     </div>
@@ -584,7 +593,7 @@ export function StaffOrderBuilder({
             >
               <Plus className="size-5" aria-hidden /> Agregar productos
             </button>
-            <TicketsDetail tickets={tickets} details={details} linePromos={linePromos} canManage={canManageTickets} />
+            <TicketsDetail tickets={tickets} details={details} linePromos={linePromos} place={customerName ? `${tableLabel} · ${customerName}` : tableLabel} canManage={canManageTickets} />
           </section>
         )}
 

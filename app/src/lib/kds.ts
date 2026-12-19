@@ -69,6 +69,11 @@ export function countPendingTickets(tickets: Pick<KitchenTicket, "kitchen_status
   return tickets.filter((t) => t.kitchen_status === "pending").length;
 }
 
+/** Rótulo de la nota: la de un cambio la escribe change_order_item. */
+export function ticketNoteLabel(notes: string): string {
+  return notes.startsWith("YA NO PREPARAR") ? "Cambio en el pedido" : "Nota de toda la comanda";
+}
+
 /** Precios que salen en el papel de una comanda. */
 export interface ComandaMoney {
   /** Precio de cada línea (id de la línea -> cantidad × precio). */

@@ -175,7 +175,7 @@ export function ComandaPrinter({
       playAlertSound();
       const place = serviceLabel(ticket);
       const items = ticket.lines.reduce((n, l) => n + l.quantity, 0);
-      const description = `${items} ${items === 1 ? "producto" : "productos"}`;
+      const description = items === 0 ? "Cambio en el pedido" : `${items} ${items === 1 ? "producto" : "productos"}`;
       if (autoRef.current) {
         print(ticket);
         toast.success(`Imprimiendo comanda · ${place}`, { description, duration: 4000 });

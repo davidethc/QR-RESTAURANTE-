@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { comandaMoney, countPendingTickets, formatTimer, pendingLabel, serviceLabel, timerTone } from "./kds";
+import { comandaMoney, ticketNoteLabel, countPendingTickets, formatTimer, pendingLabel, serviceLabel, timerTone } from "./kds";
 
 const t = { warn_minutes: 10, alert_minutes: 20 };
 
@@ -36,6 +36,13 @@ describe("conteo por comandas", () => {
     expect(n).toBe(2);
     expect(pendingLabel(n)).toBe("2 comandas por preparar");
     expect(pendingLabel(1)).toBe("1 comanda por preparar");
+  });
+});
+
+describe("rótulo de la nota", () => {
+  it("separa el aviso de cambio de una nota escrita por el mesero", () => {
+    expect(ticketNoteLabel("YA NO PREPARAR: 1 x Medio cuy")).toBe("Cambio en el pedido");
+    expect(ticketNoteLabel("todo sin lechuga")).toBe("Nota de toda la comanda");
   });
 });
 

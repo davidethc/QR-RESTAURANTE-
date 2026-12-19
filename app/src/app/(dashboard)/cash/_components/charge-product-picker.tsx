@@ -1,33 +1,19 @@
 "use client";
 
 import { useRef, useState } from "react";
-import dynamic from "next/dynamic";
-import { Loader2, Plus } from "lucide-react";
-import { Dialog as DialogPrimitive } from "radix-ui";
+import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { TABLE_KIND } from "@/config/constants";
-import { getBill } from "@/lib/actions/billing";
+import { addItemsToBill, getBill } from "@/lib/actions/billing";
+import { notify } from "@/lib/notifications";
 import { placeWithName } from "@/lib/place-label";
 import type { Bill } from "@/types/billing";
-
-// Como en "Nuevo pedido": la carta se descarga al tocar el botón, no con Caja.
-const OrderBuilder = dynamic(() => import("./new-order/order-builder").then((m) => m.OrderBuilder), {
-  ssr: false,
-  loading: () => (
-    <div className="flex h-full items-center justify-center" role="status">
-      <Loader2 className="size-8 animate-spin text-muted-foreground" aria-hidden />
-      <span className="sr-only">Abriendo la carta…</span>
-    </div>
-  ),
-});
+import { BuilderDialog } from "./new-order/builder-dialog";
 
 /**
  * "Agregar producto" al cobrar: la misma carta a pantalla completa de "Nuevo
  * pedido" y de Mesas, pero lo elegido se suma a ESTA cuenta
  * (`add_items_to_bill`). Al final se decide si va a cocina o si ya se entregó.
- *
- * Va en un diálogo propio porque el cobro a veces ya está dentro de una hoja
- * (Pedidos, Mesas, teléfono) y esa hoja retiene el foco.
  */
 export function ChargeProductPicker({ bill, onAdded }: { bill: Bill; onAdded: (bill: Bill) => void }) {
   const [open, setOpen] = useState(false);
@@ -53,34 +39,32 @@ export function ChargeProductPicker({ bill, onAdded }: { bill: Bill; onAdded: (b
         <Plus className="h-4 w-4" /> Agregar producto
       </Button>
 
-      <DialogPrimitive.Root open={open}>
-        <DialogPrimitive.Portal>
-          <DialogPrimitive.Content
-            data-caja
-            aria-describedby={undefined}
-            className="fixed inset-0 z-50 bg-background outline-none"
-            // Escape lo maneja el constructor: pregunta antes de perder lo elegido.
-            onEscapeKeyDown={(e) => e.preventDefault()}
-          >
-            <DialogPrimitive.Title className="sr-only">Agregar a la cuenta de {placeWithName(bill)}</DialogPrimitive.Title>
-            <OrderBuilder
-              bill={{
-                id: bill.id,
-                label: placeWithName(bill),
-                channel: bill.table_kind === TABLE_KIND.COUNTER ? null : "pos.tables",
-                onUncertain: () => {
-                  uncertain.current = true;
-                },
-                onAdded: (next) => {
-                  uncertain.current = false;
-                  onAdded(next);
-                },
-              }}
-              onClose={close}
-            />
-          </DialogPrimitive.Content>
-        </DialogPrimitive.Portal>
-      </DialogPrimitive.Root>
+      {open && (
+        <BuilderDialog
+          onClose={close}
+          target={{
+            title: `Agregar a ${placeWithName(bill)}`,
+            channel: bill.table_kind === TABLE_KIND.COUNTER ? null : "pos.tables",
+            submit: async ({ lines, sendToKitchen, requestId }) => {
+              const r = await addItemsToBill({ billId: bill.id, items: lines, idempotencyKey: requestId, sendToKitchen });
+              uncertain.current = !r.ok;
+              if (!r.ok) {
+                notify.error(r.error);
+                return false;
+              }
+              notify.success(
+                r.data.replayed
+                  ? "Esos productos ya estaban agregados"
+                  : sendToKitchen
+                    ? "Agregado a la cuenta y enviado a cocina"
+                    : "Agregado a la cuenta"
+              );
+              onAdded(r.data);
+              return true;
+            },
+          }}
+        />
+      )}
     </>
   );
 }

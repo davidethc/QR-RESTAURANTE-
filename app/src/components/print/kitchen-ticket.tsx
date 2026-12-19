@@ -1,5 +1,5 @@
 import { formatTicketTime, groupKitchenOptions, kitchenFontPx, textLines } from "@/lib/printing";
-import { serviceLabel, type ComandaMoney, type KitchenTicket } from "@/lib/kds";
+import { serviceLabel, ticketNoteLabel, type ComandaMoney, type KitchenTicket } from "@/lib/kds";
 import { formatPrice } from "@/lib/utils";
 import type { ComandaCopy } from "@/lib/printed-comandas";
 import type { PrintFontSize } from "@/types/printing";
@@ -54,7 +54,7 @@ export function KitchenPrintTicket({
 
       {ticket.order_notes && (
         <div className="border-2 border-black px-[0.5em] py-[0.3em] text-center">
-          <p className="text-[0.7em] font-bold uppercase">Nota de toda la comanda</p>
+          <p className="text-[0.7em] font-bold uppercase">{ticketNoteLabel(ticket.order_notes)}</p>
           {textLines(ticket.order_notes).map((line, i) => (
             <p key={i} className="text-[1.1em] font-bold uppercase">
               {line}
@@ -63,9 +63,9 @@ export function KitchenPrintTicket({
         </div>
       )}
 
-      <Dashed />
+      {ticket.lines.length > 0 && <Dashed />}
 
-      <ul className="flex flex-col gap-[0.7em]">
+      <ul className="flex flex-col gap-[0.7em] empty:hidden">
         {ticket.lines.map((l) => (
           <li key={l.id} className="flex flex-col">
             <p className="flex items-baseline justify-between gap-[0.5em] font-bold">
@@ -86,7 +86,7 @@ export function KitchenPrintTicket({
         ))}
       </ul>
 
-      {money && (
+      {money && ticket.lines.length > 0 && (
         <>
           <Dashed />
           {money.shipping > 0 && (

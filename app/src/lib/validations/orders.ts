@@ -88,6 +88,8 @@ export const addTicketSchema = z
     customerName: z.string().trim().max(40, { message: "El nombre admite hasta 40 letras." }).optional(),
     /** Nota general de la comanda: "todo sin lechuga". */
     notes: z.string().trim().max(200, { message: "La nota admite hasta 200 letras." }).optional(),
+    /** false = ya se entregó (una cola): suma a la mesa sin cocina ni papel. */
+    sendToKitchen: z.boolean().default(true),
   })
   .refine((v) => v.orderId !== null || v.tableId !== undefined, {
     message: "Indica el pedido o la mesa.",
@@ -96,10 +98,19 @@ export const addTicketSchema = z
     message: "Indica la mesa.",
   });
 
-export const cancelOrderItemSchema = z.object({
-  orderItemId: z.uuid({ message: "Producto inválido." }),
-  reason,
-});
+/** Cambiar un plato ya enviado por otro (`newItem`) o quitarlo (sin él). */
+export const changeOrderItemSchema = z
+  .object({
+    orderItemId: z.uuid({ message: "Producto inválido." }),
+    quantity: z.number({ message: "Cantidad inválida." }).int("Cantidad inválida.").min(1, "La cantidad mínima es 1.").max(MAX_LINE_QUANTITY),
+    newItem: orderLineSchema.optional(),
+    reason: reason.optional(),
+    notifyKitchen: z.boolean(),
+    requestId: z.uuid({ message: "Solicitud inválida. Intenta de nuevo." }),
+  })
+  .refine((v) => v.newItem !== undefined || v.reason !== undefined, { message: "Elige el motivo." });
+
+export type ChangeOrderItemInput = z.input<typeof changeOrderItemSchema>;
 
 export const editOrderItemSchema = z
   .object({

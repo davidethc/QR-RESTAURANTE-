@@ -6,7 +6,7 @@ import { useNow } from "@/components/shared/clock";
 import { useComandaPrinter } from "@/components/print/comanda-printer";
 import { Button } from "@/components/ui/button";
 import { toneSoft, type PosTone } from "@/components/shared/pos-tone";
-import { formatTimer, serviceLabel, timerTone, type KdsThresholds, type KitchenTicket, type TimerTone } from "@/lib/kds";
+import { formatTimer, serviceLabel, timerTone, type KdsThresholds, type KitchenTicket, type TimerTone, ticketNoteLabel } from "@/lib/kds";
 import { cn } from "@/lib/utils";
 import { KitchenPlaceIcon } from "./kitchen-place-icon";
 
@@ -146,7 +146,7 @@ export function KdsTicketCard({
         <div className={cn("mx-4 mt-3 flex items-start gap-2 rounded-control border px-3 py-2", toneSoft.attention)}>
           <MessageSquareWarning aria-hidden className="mt-0.5 size-5 shrink-0" />
           <p className="text-lg font-semibold leading-snug">
-            <span className="block text-caption font-semibold">Nota de toda la comanda</span>
+            <span className="block text-caption font-semibold">{ticketNoteLabel(ticket.order_notes)}</span>
             {ticket.order_notes}
           </p>
         </div>
