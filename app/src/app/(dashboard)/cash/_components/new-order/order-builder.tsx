@@ -29,6 +29,7 @@ import { EMPTY_FORM, SERVICE_TYPE_LABEL, buildCounterFields, parseShipping, vali
 import { fromPrice, modifiersPrice } from "@/lib/order-lines";
 import { notify } from "@/lib/notifications";
 import { cn, formatPrice, normalizeText } from "@/lib/utils";
+import { useLiveActions } from "../../../_components/staff-live-provider";
 import { ProductSheet, type SheetProduct } from "../../../tables/[id]/order/_components/product-sheet";
 import { useActivePromotions, useCartPromoEstimate } from "../../../tables/[id]/order/_components/use-order-promos";
 import { productPromoBadge, promotionsForChannel, roundCents, type LineEstimate } from "@/lib/promotions";
@@ -78,6 +79,7 @@ export function OrderBuilder({
   onChargeNow: (tableSessionId: string, label: string) => void;
 }) {
   const router = useRouter();
+  const { afterMutation } = useLiveActions();
   const cart = useStaffCart();
   const allPromos = useActivePromotions(null);
   const isWide = useMediaQuery("(min-width: 1024px)");
@@ -210,6 +212,7 @@ export function OrderBuilder({
       requestKey.renew();
       const label = `${SERVICE_TYPE_LABEL[fields.serviceType]} #${r.data.counter_number}`;
       notify.success(payLater ? `${label} · en cocina, por cobrar` : `${label} · en cocina`);
+      afterMutation();
       router.refresh();
       if (!payLater) onChargeNow(r.data.table_session_id, label);
       else onClose();
@@ -237,6 +240,7 @@ export function OrderBuilder({
       }
       requestKey.renew();
       notify.success(`${table?.name ?? `Mesa ${table?.number ?? ""}`} · comanda #${r.data.ticketNumber} en cocina`);
+      afterMutation();
       router.refresh();
       onClose();
     });

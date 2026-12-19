@@ -1,5 +1,6 @@
 import { formatTicketTime, groupKitchenOptions, kitchenFontPx, textLines } from "@/lib/printing";
 import { serviceLabel, type KitchenTicket } from "@/lib/kds";
+import { formatPrice } from "@/lib/utils";
 import type { ComandaCopy } from "@/lib/printed-comandas";
 import type { PrintFontSize } from "@/types/printing";
 
@@ -11,6 +12,7 @@ export function KitchenPrintTicket({
   fontSize,
   timeZone,
   copy = null,
+  total = null,
   framed = true,
 }: {
   ticket: KitchenTicket;
@@ -18,6 +20,8 @@ export function KitchenPrintTicket({
   timeZone: string;
   /** Quién se queda con este papel; sin valor, la comanda sale sin rótulo. */
   copy?: ComandaCopy | null;
+  /** Lo que suma esta comanda; null = no se pudo leer y sale sin total. */
+  total?: number | null;
   framed?: boolean;
 }) {
   const order = ticket.folio ?? ticket.short_code;
@@ -67,6 +71,16 @@ export function KitchenPrintTicket({
           </li>
         ))}
       </ul>
+
+      {total !== null && (
+        <>
+          <Dashed />
+          <p className="flex items-baseline justify-between gap-[0.5em] text-[1.15em] font-bold">
+            <span>{ticket.number > 1 ? `Total comanda ${ticket.number}` : "TOTAL"}</span>
+            <span className="tabular-nums">{formatPrice(total)}</span>
+          </p>
+        </>
+      )}
 
       {ticket.order_notes && (
         <>

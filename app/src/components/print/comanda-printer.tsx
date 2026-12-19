@@ -18,7 +18,7 @@ import { KitchenPrintTicket } from "@/components/print/kitchen-ticket";
 import { playAlertSound } from "@/lib/alert-sound";
 import { serviceLabel, type KitchenTicket } from "@/lib/kds";
 import { comandaCopies, printedComandas, type ComandaCopy } from "@/lib/printed-comandas";
-import { readKitchenTickets, readPrintingSettings } from "@/lib/queries/staff-client";
+import { readComandaTotal, readKitchenTickets, readPrintingSettings } from "@/lib/queries/staff-client";
 import type { PrintFontSize } from "@/types/printing";
 
 interface ComandaPrinterValue {
@@ -34,6 +34,7 @@ interface ComandaPrinterValue {
 interface PrintJob {
   ticket: KitchenTicket;
   copy: ComandaCopy | null;
+  total: number | null;
 }
 
 const ComandaPrinterContext = createContext<ComandaPrinterValue | null>(null);
@@ -45,7 +46,14 @@ export function useComandaPrinter(): ComandaPrinterValue | null {
 
 const NOTICE_MS = 30_000;
 const BACKGROUND_TAB_DELAY_MS = 600;
+/** Con mala señal la comanda sale igual, sin total: cocina no espera. */
+const TOTAL_TIMEOUT_MS = 2500;
 const FALLBACK_SETTINGS = { fontSize: "normal" as PrintFontSize, timeZone: "America/Guayaquil" };
+
+function comandaTotalOrNull(ticketId: string): Promise<number | null> {
+  const timeout = new Promise<null>((resolve) => window.setTimeout(() => resolve(null), TOTAL_TIMEOUT_MS));
+  return Promise.race([readComandaTotal(ticketId).catch(() => null), timeout]);
+}
 
 /**
  * Impresora de comandas del administrador (la impresora está en caja).
@@ -55,11 +63,12 @@ const FALLBACK_SETTINGS = { fontSize: "normal" as PrintFontSize, timeZone: "Amer
  *   pestaña nueva que tardaba ~2 s en cargar antes del diálogo.
  * - Avisa de cada comanda nueva desde CUALQUIER pantalla (sonido y "Imprimir"
  *   en el aviso), así el administrador puede quedarse en Caja.
- * - Con "Imprimir al llegar" activado en este equipo, la imprime sola. Junto
- *   con Chrome en modo `--kiosk-printing` sale directo, sin diálogo.
+ * - Con "Imprimir al llegar" (de entrada activado en una computadora) la imprime
+ *   sola, venga de Caja, de Mesas o del celular del mesero. Junto con Chrome en modo `--kiosk-printing` sale directo, sin diálogo.
  * - Saca dos papeles por comanda, "Cocina" y "Copia caja" (en Configuración →
  *   Impresión se deja en uno). Cada papel es una impresión aparte y no un salto
  *   de página: así la impresora térmica corta entre los dos como siempre.
+ * - Cada papel lleva el nombre del cliente, si lo dieron, y el total.
  * - Recuerda en este equipo qué comandas ya se imprimieron ("Reimprimir").
  */
 export function ComandaPrinter({
@@ -88,11 +97,19 @@ export function ComandaPrinter({
       .catch(() => setSettings(FALLBACK_SETTINGS));
   }, [restaurantId]);
 
+  /** Comandas esperando su total: un segundo toque no las manda dos veces. */
+  const preparing = useRef(new Set<string>());
   const print = useCallback(
     (ticket: KitchenTicket) => {
+      const id = ticket.ticket_id;
+      if (preparing.current.has(id)) return;
+      preparing.current.add(id);
       loadSettings();
-      const jobs = comandaCopies(printedComandas.getSnapshot().copies).map((copy) => ({ ticket, copy }));
-      setQueue((q) => (q.some((j) => j.ticket.ticket_id === ticket.ticket_id) ? q : [...q, ...jobs]));
+      void comandaTotalOrNull(id).then((total) => {
+        preparing.current.delete(id);
+        const jobs = comandaCopies(printedComandas.getSnapshot().copies).map((copy) => ({ ticket, copy, total }));
+        setQueue((q) => (q.some((j) => j.ticket.ticket_id === id) ? q : [...q, ...jobs]));
+      });
     },
     [loadSettings]
   );
@@ -217,6 +234,7 @@ export function ComandaPrinter({
             <KitchenPrintTicket
               ticket={current.ticket}
               copy={current.copy}
+              total={current.total}
               fontSize={settings.fontSize}
               timeZone={settings.timeZone}
               framed={false}

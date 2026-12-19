@@ -69,6 +69,12 @@ export function countPendingTickets(tickets: Pick<KitchenTicket, "kitchen_status
   return tickets.filter((t) => t.kitchen_status === "pending").length;
 }
 
+/** Suma en centavos: los cancelados no cuentan. */
+export function comandaTotal(items: { subtotal: number; cancelled: boolean }[], shipping: number | null = null): number {
+  const cents = items.reduce((sum, i) => (i.cancelled ? sum : sum + Math.round(i.subtotal * 100)), 0);
+  return (cents + Math.round((shipping ?? 0) * 100)) / 100;
+}
+
 export function pendingLabel(n: number): string {
   return n === 1 ? "1 comanda por preparar" : `${n} comandas por preparar`;
 }

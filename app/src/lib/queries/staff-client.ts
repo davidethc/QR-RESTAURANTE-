@@ -1,6 +1,7 @@
 "use client";
 
 import { createClient } from "@/lib/supabase/client";
+import { comandaTotal } from "@/lib/kds";
 import { parseStaffCounters, type StaffCounters } from "@/lib/staff-counters";
 import type { KitchenTicketsPayload } from "@/lib/kds";
 import type { KitchenTicketsQuery } from "@/lib/validations/kds";
@@ -89,6 +90,18 @@ export async function readKitchenTickets(
   });
   if (error) throw error;
   return data as unknown as KitchenTicketsPayload;
+}
+
+/** Lo que suman los platos vigentes de una comanda (más el envío, en la primera). */
+export async function readComandaTotal(ticketId: string): Promise<number> {
+  const supabase = createClient();
+  const { data, error } = await supabase
+    .from("tickets")
+    .select("number, orders!inner(shipping_cost), order_items(subtotal, cancelled)")
+    .eq("id", ticketId)
+    .single();
+  if (error) throw error;
+  return comandaTotal(data.order_items, data.number === 1 ? data.orders.shipping_cost : null);
 }
 
 /** Tamaño de letra de la comanda y zona horaria, para imprimir desde el navegador. */

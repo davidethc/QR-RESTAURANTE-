@@ -44,6 +44,7 @@ import { useStaffCart } from "@/hooks/use-staff-cart";
 import { useIdempotencyKey } from "@/hooks/use-idempotency-key";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import type { TicketView } from "@/lib/queries/staff-catalog";
+import { useLiveActions } from "@/app/(dashboard)/_components/staff-live-provider";
 import { ProductSheet, type SheetProduct } from "./product-sheet";
 import { TicketsDetail } from "./tickets-detail";
 import { useActivePromotions, useCartPromoEstimate, useLinePromos } from "./use-order-promos";
@@ -100,6 +101,7 @@ export function StaffOrderBuilder({
   canManageTickets?: boolean;
 }) {
   const router = useRouter();
+  const { afterMutation } = useLiveActions();
   const cart = useStaffCart();
   const promos = useActivePromotions("pos.tables");
   const isWide = useMediaQuery("(min-width: 1024px)");
@@ -231,6 +233,7 @@ export function StaffOrderBuilder({
       cart.clear();
       setTicketOpen(false);
       notify.success(`Comanda #${result.data.ticketNumber} enviada a cocina`);
+      afterMutation();
       router.refresh();
     });
   }

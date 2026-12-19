@@ -33,6 +33,8 @@ export const SAMPLE_TICKET_BILL: TicketBill = {
   tax: { ratePct: 15, base: 14.78, tax: 2.22 },
 };
 
+export const SAMPLE_KITCHEN_TOTAL = 17;
+
 export const SAMPLE_KITCHEN_TICKET: KitchenTicket = {
   ticket_id: "sample",
   number: 1,

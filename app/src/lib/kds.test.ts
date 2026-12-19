@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countPendingTickets, formatTimer, pendingLabel, serviceLabel, timerTone } from "./kds";
+import { comandaTotal, countPendingTickets, formatTimer, pendingLabel, serviceLabel, timerTone } from "./kds";
 
 const t = { warn_minutes: 10, alert_minutes: 20 };
 
@@ -36,6 +36,19 @@ describe("conteo por comandas", () => {
     expect(n).toBe(2);
     expect(pendingLabel(n)).toBe("2 comandas por preparar");
     expect(pendingLabel(1)).toBe("1 comanda por preparar");
+  });
+});
+
+describe("total de la comanda", () => {
+  it("suma sin los cancelados y agrega el envío", () => {
+    const items = [
+      { subtotal: 0.1, cancelled: false },
+      { subtotal: 0.2, cancelled: false },
+      { subtotal: 5, cancelled: true },
+    ];
+    expect(comandaTotal(items)).toBe(0.3);
+    expect(comandaTotal(items, 1.5)).toBe(1.8);
+    expect(comandaTotal([])).toBe(0);
   });
 });
 
