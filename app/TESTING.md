@@ -2661,3 +2661,5 @@ Cada papel es una impresión aparte, no un salto de página, para que la impreso
 | Configurado en "Una" | 1 papel, sin rótulo, como antes |
 
 **Pendiente en la impresora real:** confirmar que corta entre los dos papeles.
+
+**Subido a Raíces el 2026-12-19 (09:19)** junto con el panel de Hoy y Ventas, con respaldo previo y sin migraciones. `/api/health`, `/login` y la carta responden 200 y no hay errores en el registro. Antes se dejó la base en cero (solo carta, mesas y personal). En la copia local, también vacía, Hoy y Ventas muestran un aviso en cada gráfico y ningún error.
