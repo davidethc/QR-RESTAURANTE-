@@ -2677,3 +2677,26 @@ En Caja → Nuevo pedido → Mesa está el mismo campo "A nombre de" que en Mesa
 | Sin nombre | funciona igual que antes |
 | Mesero desde el celular | igual que antes |
 | "Imprimir al llegar" en Sí y venta "Para comer aquí · cobrar después" | salen los 2 papeles solos, con "Para comer aquí #N" |
+
+---
+
+## 2026-12-19 — Comanda con total y nota general, cuentas separadas con nombre y logo en la nota de venta (base local)
+
+Lleva una migración compatible con la app anterior: `20261219130000_nota_de_comanda_y_pagos_con_nombre.sql`. Prueba SQL: `supabase/tests/nota_de_comanda_y_pagos_con_nombre.sql` (10 casos, con ROLLBACK).
+
+| Prueba | Resultado |
+|---|---|
+| "Enviar a cocina · cobrar después" desde Caja | salen solos los 2 papeles (Cocina y Copia caja) con nombre y total; ninguna nota de venta |
+| Enviar desde Mesas en la computadora | los mismos 2 papeles, con la nota de cada plato |
+| Mesero desde el celular | los 2 papeles salen en la computadora de Caja |
+| "Reimprimir comanda" en Cocina y en Mesas | los mismos 2 papeles (antes Mesas sacaba uno solo, sin nombre ni total) |
+| Nota general | sale arriba en Cocina y en los 2 papeles |
+| Sin señal para leer el total / sin conexión en vivo | los papeles salen igual (sin total en el primer caso, a los 3,3 s) |
+| "Imprimir al llegar" en No | no imprime, solo avisa |
+| Mesa a la que solo le escanearon el QR | figura libre |
+| Cuenta de $36,50 en dos personas, con 2 de 3 jarras para una | $12,00 y $24,50; cuenta cerrada en cero |
+| Nota de cada persona | solo sus platos, su nombre y cédula, su forma de pago y su vuelto |
+| Nota de toda la mesa | todos los platos y los dos pagos |
+| Nota de venta con logo lento (1,5 s) | espera al logo antes de imprimir |
+
+**Pendiente en la impresora real:** ver cómo sale el logo.
