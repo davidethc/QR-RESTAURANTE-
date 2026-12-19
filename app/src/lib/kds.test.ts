@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countPendingTickets, formatTimer, pendingLabel, timerTone } from "./kds";
+import { countPendingTickets, formatTimer, pendingLabel, serviceLabel, timerTone } from "./kds";
 
 const t = { warn_minutes: 10, alert_minutes: 20 };
 
@@ -36,5 +36,21 @@ describe("conteo por comandas", () => {
     expect(n).toBe(2);
     expect(pendingLabel(n)).toBe("2 comandas por preparar");
     expect(pendingLabel(1)).toBe("1 comanda por preparar");
+  });
+});
+
+describe("lugar de la comanda", () => {
+  const counter = (service_type: string | null, place_label = "Para llevar #3 · Marta") =>
+    serviceLabel({ service_type, table_number: null, place_label });
+
+  it("distingue lo de mostrador aunque la base lo rotule para llevar", () => {
+    expect(counter("dine_in_no_table")).toBe("Para comer aquí #3");
+    expect(counter("takeaway")).toBe("Para llevar #3");
+    expect(counter("delivery")).toBe("Domicilio #3");
+    expect(counter("delivery", "Para llevar #?")).toBe("Domicilio");
+  });
+  it("la mesa y los pedidos sin tipo quedan igual", () => {
+    expect(serviceLabel({ service_type: "table", table_number: 8, place_label: "Mesa 8" })).toBe("Mesa 8");
+    expect(counter(null)).toBe("Para llevar #3 · Marta");
   });
 });

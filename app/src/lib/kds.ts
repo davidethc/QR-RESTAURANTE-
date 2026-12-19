@@ -73,7 +73,23 @@ export function pendingLabel(n: number): string {
   return n === 1 ? "1 comanda por preparar" : `${n} comandas por preparar`;
 }
 
-export function serviceLabel(t: KitchenTicket): string {
+const COUNTER_LABEL: Record<string, string> = {
+  dine_in_no_table: "Para comer aquí",
+  takeaway: "Para llevar",
+  delivery: "Domicilio",
+};
+
+/**
+ * Lugar de la comanda. La base rotula todo lo de mostrador "Para llevar #N" en
+ * `place_label`: el tipo real viene en `service_type` y de ahí solo se toma el
+ * número. El nombre del cliente va aparte (`customer_name`).
+ */
+export function serviceLabel(t: Pick<KitchenTicket, "service_type" | "table_number" | "place_label">): string {
+  const counter = COUNTER_LABEL[t.service_type ?? ""];
+  if (counter && t.table_number == null) {
+    const number = /#(\d+)/.exec(t.place_label ?? "")?.[1];
+    return number ? `${counter} #${number}` : counter;
+  }
   switch (t.service_type) {
     case "DELIVERY":
       return "Domicilio";
