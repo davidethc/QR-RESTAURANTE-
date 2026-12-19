@@ -59,9 +59,12 @@ export function StepAccount({
         {bill.status === "PAID" && !bill.can_close && <KitchenNotice />}
 
         <section aria-labelledby="account-products" className="flex flex-col gap-2">
-          <h3 id="account-products" className="text-body font-semibold text-foreground">
-            Productos del pedido
-          </h3>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 id="account-products" className="text-body font-semibold text-foreground">
+              Productos del pedido
+            </h3>
+            {editable && <ChargeProductPicker billId={bill.id} onAdded={onBillChange} />}
+          </div>
           <ChargeTicket
             bill={bill}
             selectable={false}
@@ -86,9 +89,6 @@ export function StepAccount({
             <Button type="button" variant="outline" className="h-12 px-4 text-body-sm font-semibold" onClick={onSeparate}>
               <Users aria-hidden /> Cuentas separadas
             </Button>
-          )}
-          {editable && (
-            <ChargeProductPicker billId={bill.id} onAdded={onBillChange} />
           )}
           {canManage && open && (
             <DiscountDialog

@@ -140,7 +140,7 @@ export function ChargeProductPicker({
       <Button
         type="button"
         variant="outline"
-        className="h-12 px-4 text-body-sm font-semibold"
+        className="h-12 border-2 border-money-in-border bg-money-in-soft px-4 text-body-sm font-semibold text-money-in-soft-foreground hover:bg-money-in-soft/70"
         onClick={() => handleOpenChange(true)}
       >
         <Plus className="h-4 w-4" /> Agregar producto

@@ -9,6 +9,7 @@ import {
   Flame,
   Loader2,
   Pencil,
+  Plus,
   ReceiptText,
   RotateCcw,
   Search,
@@ -285,7 +286,7 @@ export function StaffOrderBuilder({
         </h2>
         {cart.items.length === 0 ? (
           <p className="rounded-card border border-dashed border-border px-4 py-8 text-center text-body-sm text-muted-foreground">
-            Toca un producto para agregarlo.
+            {view === "menu" ? "Toca un producto para agregarlo." : "¿Piden algo más? Toca «Agregar productos»."}
           </p>
         ) : (
           <ul className="flex flex-col divide-y divide-border">
@@ -425,7 +426,7 @@ export function StaffOrderBuilder({
             value={view}
             onValueChange={setView}
             options={[
-              { value: "menu", label: "Carta" },
+              { value: "menu", label: "Agregar" },
               { value: "sent", label: <span className="tabular-nums">Ya enviado · {tickets.length}</span> },
             ]}
           />
@@ -576,6 +577,13 @@ export function StaffOrderBuilder({
           </>
         ) : (
           <section aria-label="Ya enviado" className="min-h-0 overflow-y-auto overscroll-contain p-3 pb-28 md:p-4 lg:pb-4">
+            <button
+              type="button"
+              onClick={() => setView("menu")}
+              className={cn(posPressable, "mb-4 flex min-h-14 w-full items-center justify-center gap-2 rounded-button text-lead font-semibold shadow-md", toneSolid["money-in"])}
+            >
+              <Plus className="size-5" aria-hidden /> Agregar productos
+            </button>
             <TicketsDetail tickets={tickets} details={details} linePromos={linePromos} canManage={canManageTickets} />
           </section>
         )}
