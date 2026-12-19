@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { getMyRestaurant } from "@/lib/queries/staff";
-import { getKitchenTickets } from "@/lib/queries/kds";
+import { getComandaMoney, getKitchenTickets } from "@/lib/queries/kds";
 import { isManager } from "@/lib/permissions";
 import { getPrintingSettings } from "@/lib/actions/printing";
 import { KitchenPrintTicket } from "@/components/print/kitchen-ticket";
@@ -31,10 +31,11 @@ export default async function KitchenPrintPage({
   // Solo el administrador imprime la comanda (impresora en caja).
   if (!isManager(session)) redirect("/kitchen");
 
-  const [pending, completed, settings] = await Promise.all([
+  const [pending, completed, settings, money] = await Promise.all([
     getKitchenTickets(session.restaurant.id, "pending", 50),
     getKitchenTickets(session.restaurant.id, "completed", 50),
     getPrintingSettings(session.restaurant.id),
+    getComandaMoney(ticketId),
   ]);
   const ticket: KitchenTicket | undefined = [...pending.tickets, ...completed.tickets].find(
     (t) => t.ticket_id === ticketId
@@ -57,6 +58,7 @@ export default async function KitchenPrintPage({
         <PrintButton autoPrint={print === "1"} />
         <KitchenPrintTicket
           ticket={ticket}
+          money={money}
           fontSize={settings.kitchen_ticket_font_size}
           timeZone={settings.restaurant.timezone}
         />

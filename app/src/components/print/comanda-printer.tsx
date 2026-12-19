@@ -16,10 +16,10 @@ import { toast } from "sonner";
 import { useLiveEvents } from "@/app/(dashboard)/_components/staff-live-provider";
 import { KitchenPrintTicket } from "@/components/print/kitchen-ticket";
 import { playAlertSound } from "@/lib/alert-sound";
-import { serviceLabel, type KitchenTicket } from "@/lib/kds";
+import { serviceLabel, type ComandaMoney, type KitchenTicket } from "@/lib/kds";
 import { notify } from "@/lib/notifications";
 import { comandaCopies, printedComandas, type ComandaCopy } from "@/lib/printed-comandas";
-import { readComandaTotal, readKitchenTicket, readKitchenTickets, readPrintingSettings } from "@/lib/queries/staff-client";
+import { readComandaMoney, readKitchenTicket, readKitchenTickets, readPrintingSettings } from "@/lib/queries/staff-client";
 import type { PrintFontSize } from "@/types/printing";
 
 interface ComandaPrinterValue {
@@ -37,7 +37,7 @@ interface ComandaPrinterValue {
 interface PrintJob {
   ticket: KitchenTicket;
   copy: ComandaCopy | null;
-  total: number | null;
+  money: ComandaMoney | null;
 }
 
 const ComandaPrinterContext = createContext<ComandaPrinterValue | null>(null);
@@ -49,13 +49,17 @@ export function useComandaPrinter(): ComandaPrinterValue | null {
 
 const NOTICE_MS = 30_000;
 const BACKGROUND_TAB_DELAY_MS = 600;
-/** Con mala señal la comanda sale igual, sin total: cocina no espera. */
-const TOTAL_TIMEOUT_MS = 2500;
+/** Dos intentos de leer los precios; si ninguno llega, la comanda sale igual. */
+const MONEY_TIMEOUT_MS = 2500;
 const FALLBACK_SETTINGS = { fontSize: "normal" as PrintFontSize, timeZone: "America/Guayaquil" };
 
-function comandaTotalOrNull(ticketId: string): Promise<number | null> {
-  const timeout = new Promise<null>((resolve) => window.setTimeout(() => resolve(null), TOTAL_TIMEOUT_MS));
-  return Promise.race([readComandaTotal(ticketId).catch(() => null), timeout]);
+async function comandaMoneyOrNull(ticketId: string): Promise<ComandaMoney | null> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const timeout = new Promise<null>((resolve) => window.setTimeout(() => resolve(null), MONEY_TIMEOUT_MS));
+    const money = await Promise.race([readComandaMoney(ticketId).catch(() => null), timeout]);
+    if (money) return money;
+  }
+  return null;
 }
 
 /**
@@ -71,7 +75,8 @@ function comandaTotalOrNull(ticketId: string): Promise<number | null> {
  * - Saca dos papeles por comanda, "Cocina" y "Copia caja" (en Configuración →
  *   Impresión se deja en uno). Cada papel es una impresión aparte y no un salto
  *   de página: así la impresora térmica corta entre los dos como siempre.
- * - Cada papel lleva el nombre del cliente, si lo dieron, y el total.
+ * - Cada papel lleva el nombre del cliente, si lo dieron, el precio de cada
+ *   plato y el total.
  * - Recuerda en este equipo qué comandas ya se imprimieron ("Reimprimir").
  */
 export function ComandaPrinter({
@@ -100,7 +105,7 @@ export function ComandaPrinter({
       .catch(() => setSettings(FALLBACK_SETTINGS));
   }, [restaurantId]);
 
-  /** Comandas esperando su total: un segundo toque no las manda dos veces. */
+  /** Comandas esperando sus precios: un segundo toque no las manda dos veces. */
   const preparing = useRef(new Set<string>());
   const print = useCallback(
     (ticket: KitchenTicket) => {
@@ -108,9 +113,9 @@ export function ComandaPrinter({
       if (preparing.current.has(id)) return;
       preparing.current.add(id);
       loadSettings();
-      void comandaTotalOrNull(id).then((total) => {
+      void comandaMoneyOrNull(id).then((money) => {
         preparing.current.delete(id);
-        const jobs = comandaCopies(printedComandas.getSnapshot().copies).map((copy) => ({ ticket, copy, total }));
+        const jobs = comandaCopies(printedComandas.getSnapshot().copies).map((copy) => ({ ticket, copy, money }));
         setQueue((q) => (q.some((j) => j.ticket.ticket_id === id) ? q : [...q, ...jobs]));
       });
     },
@@ -246,7 +251,7 @@ export function ComandaPrinter({
             <KitchenPrintTicket
               ticket={current.ticket}
               copy={current.copy}
-              total={current.total}
+              money={current.money}
               fontSize={settings.fontSize}
               timeZone={settings.timeZone}
               framed={false}

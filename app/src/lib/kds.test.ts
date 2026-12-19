@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { comandaTotal, countPendingTickets, formatTimer, pendingLabel, serviceLabel, timerTone } from "./kds";
+import { comandaMoney, countPendingTickets, formatTimer, pendingLabel, serviceLabel, timerTone } from "./kds";
 
 const t = { warn_minutes: 10, alert_minutes: 20 };
 
@@ -39,16 +39,16 @@ describe("conteo por comandas", () => {
   });
 });
 
-describe("total de la comanda", () => {
-  it("suma sin los cancelados y agrega el envío", () => {
+describe("precios de la comanda", () => {
+  it("da el precio de cada plato y el total, sin los cancelados", () => {
     const items = [
-      { subtotal: 0.1, cancelled: false },
-      { subtotal: 0.2, cancelled: false },
-      { subtotal: 5, cancelled: true },
+      { id: "a", subtotal: 0.1, cancelled: false },
+      { id: "b", subtotal: 0.2, cancelled: false },
+      { id: "c", subtotal: 5, cancelled: true },
     ];
-    expect(comandaTotal(items)).toBe(0.3);
-    expect(comandaTotal(items, 1.5)).toBe(1.8);
-    expect(comandaTotal([])).toBe(0);
+    expect(comandaMoney(items)).toEqual({ lines: { a: 0.1, b: 0.2 }, shipping: 0, total: 0.3 });
+    expect(comandaMoney(items, 1.5)).toMatchObject({ shipping: 1.5, total: 1.8 });
+    expect(comandaMoney([]).total).toBe(0);
   });
 });
 

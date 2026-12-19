@@ -69,10 +69,26 @@ export function countPendingTickets(tickets: Pick<KitchenTicket, "kitchen_status
   return tickets.filter((t) => t.kitchen_status === "pending").length;
 }
 
+/** Precios que salen en el papel de una comanda. */
+export interface ComandaMoney {
+  /** Precio de cada línea (id de la línea -> cantidad × precio). */
+  lines: Record<string, number>;
+  shipping: number;
+  total: number;
+}
+
 /** Suma en centavos: los cancelados no cuentan. */
-export function comandaTotal(items: { subtotal: number; cancelled: boolean }[], shipping: number | null = null): number {
-  const cents = items.reduce((sum, i) => (i.cancelled ? sum : sum + Math.round(i.subtotal * 100)), 0);
-  return (cents + Math.round((shipping ?? 0) * 100)) / 100;
+export function comandaMoney(
+  items: { id: string; subtotal: number; cancelled: boolean }[],
+  shipping: number | null = null
+): ComandaMoney {
+  const live = items.filter((i) => !i.cancelled);
+  const cents = live.reduce((sum, i) => sum + Math.round(i.subtotal * 100), 0) + Math.round((shipping ?? 0) * 100);
+  return {
+    lines: Object.fromEntries(live.map((i) => [i.id, i.subtotal])),
+    shipping: shipping ?? 0,
+    total: cents / 100,
+  };
 }
 
 export function pendingLabel(n: number): string {
