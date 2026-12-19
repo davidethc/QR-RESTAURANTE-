@@ -2715,3 +2715,7 @@ En "Ya enviado" solo se veía "Editar productos", y en Caja "Agregar producto" q
 | Caja → la mesa → "Agregar producto" → una cerveza | misma cuenta, de $17,50 a $21,50; el botón se ve sin bajar (pantalla de 700 px) |
 | Mesero desde el celular | comanda 2 en el mismo pedido; de $28,00 a $29,50 |
 | Consola del navegador | sin errores |
+| Cuentas separadas en pantalla de 700 px | "Imprimir nota de Ana" queda en la barra de abajo, siempre visible (antes quedaba tapado); "Ver cuenta", "Nota de toda la mesa" y "Ver detalle" pasan arriba |
+| Cobro normal sin dividir | igual que antes |
+
+**Subido a Raíces el 2026-12-19 (14:01)**, sin migraciones. `/api/health`, `/login` y la carta responden 200 y los pedidos abiertos siguen intactos.
