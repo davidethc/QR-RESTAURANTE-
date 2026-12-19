@@ -90,8 +90,8 @@ describe("promo fields", () => {
 describe("ticketTitle", () => {
   it("is a pre-account only while the bill is open", () => {
     expect(ticketTitle("OPEN")).toBe("PRE-CUENTA");
-    expect(ticketTitle("PAID")).toBe("TICKET");
-    expect(ticketTitle("CLOSED")).toBe("TICKET");
+    expect(ticketTitle("PAID")).toBe("NOTA DE VENTA");
+    expect(ticketTitle("CLOSED")).toBe("NOTA DE VENTA");
   });
 });
 

@@ -1,7 +1,8 @@
 "use client";
 
 import Image from "next/image";
-import { ChefHat, CircleCheck, Clock, PackageCheck, UtensilsCrossed } from "lucide-react";
+import { ChefHat, CircleCheck, Clock, PackageCheck } from "lucide-react";
+import { DishMark } from "@/components/menu/dish-icon";
 import type { LucideIcon } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { toneSoft, type PosTone } from "@/components/shared/pos-tone";
@@ -113,7 +114,7 @@ export function ChargeTicket({
                   </span>
                 );
                 const trailing = (
-                  <span className="flex shrink-0 flex-col items-end gap-0.5">
+                  <span className="flex min-w-[4.75rem] shrink-0 flex-col items-end gap-0.5">
                     {showPromo ? (
                       <PromoPrice list={promo.listSubtotal} net={item.subtotal} netClassName="text-body" className="flex-col items-end gap-0" />
                     ) : (
@@ -178,7 +179,7 @@ function ItemThumb({ src, name, dimmed }: { src?: string | null; name: string; d
       {src ? (
         <Image src={src} alt={name} fill sizes="48px" className="object-cover" />
       ) : (
-        <UtensilsCrossed className="size-5" aria-hidden />
+        <DishMark size="sm" name={name} category="" className="size-full rounded-none" />
       )}
     </span>
   );

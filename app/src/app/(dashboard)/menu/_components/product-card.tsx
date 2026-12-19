@@ -3,7 +3,8 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { ChevronDown, ChevronUp, GripVertical, Layers, Pencil, Star, Trash2, UtensilsCrossed } from "lucide-react";
+import { ChevronDown, ChevronUp, GripVertical, Layers, Pencil, Star, Trash2 } from "lucide-react";
+import { DishMark } from "@/components/menu/dish-icon";
 import { Switch } from "@/components/ui/switch";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { posPressable, toneSoft } from "@/components/shared/pos-tone";
@@ -106,9 +107,7 @@ export function ProductCard({
               {product.image_url ? (
                 <Image src={product.image_url} alt="" fill sizes="64px" className="object-cover" />
               ) : (
-                <span className="flex size-full items-center justify-center text-muted-foreground">
-                  <UtensilsCrossed className="size-5" strokeWidth={1.75} aria-hidden />
-                </span>
+                <DishMark name={product.name} category="" className="size-full rounded-none" />
               )}
             </span>
             <span className="flex min-w-0 flex-1 flex-col gap-1">

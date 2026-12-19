@@ -13,7 +13,7 @@ import { toTicketBill } from "@/components/print/to-ticket-bill";
 // without this, auth-js's internal Date.now() breaks prerender.
 export const instant = false;
 
-export const metadata: Metadata = { title: "Ticket" };
+export const metadata: Metadata = { title: "Nota de venta" };
 
 export default async function TicketPage({
   params,

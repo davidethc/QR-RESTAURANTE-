@@ -2611,3 +2611,20 @@ Se probó en `raices.strawhatcode.com`, servido por el túnel de Cloudflare, con
 - 16 fotos que mandó el dueño, recortadas a 4:3 y en WebP (36–207 KB): 15 platos y la portada. Están en el bucket `product-images` del servidor.
 - Probado en la base local y después en el dominio real, con un celular de 390 px: la carta abre en ~3,7 s con la red de prueba, no hay imágenes rotas y el optimizador de Next responde 200.
 - Las categorías con foto muestran la de su plato destacado. Las que no tienen fotos conservan su ícono.
+
+---
+
+## 2026-12-19 — Recorrido completo para los videos de capacitación (copia local)
+
+Se grabaron videos de cada flujo sobre la copia local de Raíces (Supabase local, `next start` de producción). Pantallas: computadora de 1366×700 para la administradora y celular de 390×640 para el mesero.
+
+- **Flujos recorridos:** entrar, abrir caja, pedido del mesero con nota y nombre del cliente, comanda impresa desde el aviso y desde Cocina, cobro en efectivo con vuelto, nota de venta impresa, cambiar precio y foto de un plato, agotado, arranque del inventario (insumos, cuánto hay, recetas, activar), compra, conteo, sacar dinero y corte de caja.
+- **Arreglos que salieron de ahí:**
+  - Mesero (celular): en la hoja del producto, el contador y el botón "Agregar" quedan en una sola fila.
+  - Caja: los platos sin foto muestran el ícono del plato (no un tenedor genérico). Los contadores de cantidad quedan alineados.
+  - Cobro terminado: el check y el estado van en una fila, así el vuelto se ve sin bajar en una pantalla de 700 px.
+  - El papel dice "NOTA DE VENTA" en vez de "TICKET"; la pestaña se llama "Nota de venta".
+  - Carta: los platos sin foto muestran su ícono; el paso 2 del editor se llama "Precio".
+  - Cocina: a 1366 px las cifras del encabezado ya no se cortan.
+  - Inventario (rama `fix/inventario-resumen`): si todavía no hay costos, el resumen dice "Aún sin costos" en vez de "Lo que más vale … $0,00".
+- **Copia local:** faltaban las reglas del bucket `product-images` y subir una foto fallaba. Se volvieron a crear con la migración `027_storage_buckets`. Falta revisar que en el servidor de Raíces estén las cuatro reglas (`product_images_*`).
