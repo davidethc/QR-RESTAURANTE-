@@ -2663,3 +2663,17 @@ Cada papel es una impresión aparte, no un salto de página, para que la impreso
 **Pendiente en la impresora real:** confirmar que corta entre los dos papeles.
 
 **Subido a Raíces el 2026-12-19 (09:19)** junto con el panel de Hoy y Ventas, con respaldo previo y sin migraciones. `/api/health`, `/login` y la carta responden 200 y no hay errores en el registro. Antes se dejó la base en cero (solo carta, mesas y personal). En la copia local, también vacía, Hoy y Ventas muestran un aviso en cada gráfico y ningún error.
+
+---
+
+## 2026-12-19 — Nombre del cliente en la mesa desde Caja y rótulo "Para comer aquí" (base local)
+
+En Caja → Nuevo pedido → Mesa está el mismo campo "A nombre de" que en Mesas. La comanda y Cocina ya distinguen "Para comer aquí", "Para llevar" y "Domicilio" (antes todo lo de mostrador salía "Para llevar"). Sin migración.
+
+| Prueba | Resultado |
+|---|---|
+| Mesa libre con nombre desde Caja | sale en Caja, en Cocina y en los dos papeles |
+| Mesa que ya tiene nombre | lo muestra; sin tocarlo se conserva y se puede cambiar |
+| Sin nombre | funciona igual que antes |
+| Mesero desde el celular | igual que antes |
+| "Imprimir al llegar" en Sí y venta "Para comer aquí · cobrar después" | salen los 2 papeles solos, con "Para comer aquí #N" |
