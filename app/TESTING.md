@@ -2663,3 +2663,21 @@ Cada papel es una impresión aparte, no un salto de página, para que la impreso
 **Pendiente en la impresora real:** confirmar que corta entre los dos papeles.
 
 **Subido a Raíces el 2026-12-19 (09:19)** junto con el panel de Hoy y Ventas, con respaldo previo y sin migraciones. `/api/health`, `/login` y la carta responden 200 y no hay errores en el registro. Antes se dejó la base en cero (solo carta, mesas y personal). En la copia local, también vacía, Hoy y Ventas muestran un aviso en cada gráfico y ningún error.
+
+---
+
+## 2026-12-19 — Lo que se vende en Caja imprime su comanda solo (base local)
+
+Al mandar un pedido desde la computadora sale la comanda sin ir a Cocina ni tocar el aviso. Las de los meseros siguen con aviso, o salen solas con "Imprimir al llegar" (Cocina, por computadora). Sin migración.
+
+| Prueba | Resultado |
+|---|---|
+| Para llevar, para comer aquí, domicilio y mesa desde Caja | 2 papeles (Cocina y Copia caja), sin aviso |
+| "Cobrar ahora" | imprime y abre el cobro |
+| Producto agregado al cobrar | con "Mandar a cocina" imprime; sin eso, no |
+| Tomar pedido desde Mesas en la computadora | 2 papeles |
+| Pedido del mesero | solo avisa; con "Imprimir al llegar", sale solo |
+| Con "Imprimir al llegar" o con dos pestañas abiertas | no se repite: 2 papeles en total |
+| El aviso en vivo llega antes que la respuesta del pedido | se quita el aviso y salen 2 |
+| Falla la lectura de la comanda | avisa y el botón "Imprimir" la saca |
+| El administrador vende desde el celular | el celular no imprime; la atiende la computadora de caja |
