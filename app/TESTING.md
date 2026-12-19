@@ -2754,3 +2754,5 @@ Lleva una migración que solo agrega funciones: `20261219150000_cambiar_y_quitar
 | Cuenta abierta en Caja mientras el mesero agrega o cambia | se actualiza sola en menos de 2 s; si ya se estaba cobrando, avisa y vuelve a la cuenta (antes seguía con el total viejo) |
 | Cobro en efectivo después de agregar y cambiar | $17,00 cobrados, cuenta cerrada, un solo pago |
 | Consola del navegador | sin errores |
+
+**Subido a Raíces el 2026-12-19 (14:47)** con respaldo previo y migración. `/api/health`, `/login` y la carta responden 200; pedidos y pagos intactos (12 y 4 antes y después).
