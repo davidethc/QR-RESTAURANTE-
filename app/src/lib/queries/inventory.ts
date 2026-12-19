@@ -22,8 +22,8 @@ export const getInventory = (restaurantId: string) =>
 
 export const getRecipes = (restaurantId: string) => read<Recipe[]>("get_recipes", { p_restaurant_id: restaurantId });
 
-export const listPurchases = (restaurantId: string) =>
-  read<Purchase[]>("list_purchases", { p_restaurant_id: restaurantId, p_limit: 100 });
+export const listPurchases = (restaurantId: string, limit = 100) =>
+  read<Purchase[]>("list_purchases", { p_restaurant_id: restaurantId, p_limit: limit });
 
 export const listSuppliers = (restaurantId: string) =>
   read<SupplierSummary[]>("list_suppliers", { p_restaurant_id: restaurantId });

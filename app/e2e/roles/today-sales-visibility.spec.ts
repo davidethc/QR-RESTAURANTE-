@@ -10,7 +10,7 @@ test.describe('Hoy: "Ventas del periodo" visibility by role (P13)', () => {
     test.skip(!credentialsFor("owner"), missingCredentialsReason("owner"));
     const { context, page } = await newSession(browser, "owner");
     try {
-      await page.goto("/today");
+      await page.goto("/today?mas=1");
       await expect(page.getByRole("heading", { name: SALES })).toBeVisible(SLOW);
       const range = page.getByRole("radiogroup", { name: "Rango de fechas" }).or(page.getByRole("group", { name: "Rango de fechas" }));
       await expect(range).toBeVisible(SLOW);

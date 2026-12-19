@@ -1,46 +1,56 @@
 import { requireRouteAccess } from "@/lib/auth/require-route-access";
 import type { Metadata } from "next";
 import { connection } from "next/server";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
-  Bell,
+  Armchair,
   Boxes,
-  BellRing,
-  CalendarDays,
+  BookOpen,
   ChartColumn,
   ChefHat,
   CircleSlash,
-  ClipboardList,
-  Inbox,
-  LayoutGrid,
+  Flame,
+  HandCoins,
+  Info,
   Lock,
+  LockOpen,
   PackageCheck,
+  PiggyBank,
   Receipt,
-  Sparkles,
+  ReceiptText,
+  ShoppingBasket,
+  ShoppingCart,
   TrendingUp,
-  Wallet,
-  Zap,
+  Truck,
+  Users,
+  WalletCards,
+  type LucideIcon,
+  BellRing,
+  Inbox,
 } from "lucide-react";
-import { StatusMetric, StatusPill } from "@/components/shared/status-strip";
-import {
-  getDashboardSummary,
-  getMyRestaurant,
-  getRestaurantSettings,
-  getSalesReport,
-} from "@/lib/queries/staff";
-import { getOpenCashSessionId } from "@/lib/queries/cash";
-import { getAvailabilityItems, type AvailabilityItem } from "@/lib/queries/availability";
-import { getInventoryAlerts } from "@/lib/queries/inventory";
-import { formatQuantity } from "@/lib/inventory";
-import { getHomeDashboard } from "@/lib/queries/home-dashboard";
-import { getReportsTimezoneSettings } from "@/lib/queries/reports";
+import { DonutChart } from "@/components/charts/donut-chart";
+import { LineChart } from "@/components/charts/line-chart";
+import { posPressable } from "@/components/shared/pos-tone";
+import { getPrintingSettings } from "@/lib/actions/printing";
+import { getSalesByCategory, getSalesByProduct } from "@/lib/actions/reports";
 import { parseDashboardRange } from "@/lib/home-dashboard";
-import { canAccessRoute, canHandleMoney, getEntryPath, hasPermission, isManager } from "@/lib/permissions";
-import { formatPrice } from "@/lib/utils";
-import { AttentionRow, QuickAction, TodaySection } from "./_components/today-blocks";
+import { dayRows, parsePanelRange, plural, purchaseTotals, type PanelRange } from "@/lib/panel";
+import { getEntryPath } from "@/lib/permissions";
+import { getAvailabilityItems, type AvailabilityItem } from "@/lib/queries/availability";
+import { getOpenCashSessionId } from "@/lib/queries/cash";
+import { listCustomers, listSalesNotes } from "@/lib/queries/customers";
+import { getHomeDashboard } from "@/lib/queries/home-dashboard";
+import { getInventoryAlerts, getProfitReport, listPurchases } from "@/lib/queries/inventory";
+import { getReportsTimezoneSettings } from "@/lib/queries/reports";
+import { getDashboardSummary, getMyRestaurant, getRestaurantSettings, getSalesReport } from "@/lib/queries/staff";
+import { addDays, businessToday, type RangePresetKey } from "@/lib/reports-dates";
+import { cn, formatPrice } from "@/lib/utils";
+import { HomeDashboardCards } from "./_components/home-dashboard";
+import { LatestSales } from "./_components/latest-sales";
+import { CardLink, FactGrid, KpiCard, MiniCard, PanelCard } from "./_components/panel-cards";
+import { RangeSelect, RefreshButton } from "./_components/panel-controls";
 import { TodayNewOrder } from "./_components/today-new-order";
-import { HomeDashboardCards, SoldOutCard } from "./_components/home-dashboard";
-import { listCustomers } from "@/lib/queries/customers";
 import { TodayRangeFilter } from "./_components/today-range-filter";
 
 // Ver la nota en (dashboard)/layout.tsx.
@@ -48,292 +58,341 @@ export const instant = false;
 
 export const metadata: Metadata = { title: "Hoy" };
 
+const QUARTER_DAYS = 90;
+/** Con menos clientes que estos la dona no dice nada: se muestran las categorías. */
+const MIN_DONUT_CUSTOMERS = 3;
+
+/** "Ver más cifras" se abre en el mismo periodo que se estaba viendo. */
+const DETAIL_PRESET: Record<PanelRange, RangePresetKey> = { hoy: "today", "7d": "last7", "30d": "last30" };
+
+const LONG_DATE = new Intl.DateTimeFormat("es-EC", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+
 /**
- * Inicio compartido: arriba las cifras del día en tarjetas (como Caja),
- * después lo que necesita atención ahora con su acción, los accesos
- * rápidos y el resumen. Solo datos que ya existían; las ventas se
- * consultan únicamente con su permiso específico.
+ * Panel del negocio (solo dueño y administrador): lo que se vendió, lo que se
+ * gastó y lo que falta por resolver, con gráficos y las últimas ventas. Cada
+ * bloque lleva a la pantalla donde se hace algo con ese dato.
  */
 export default async function TodayPage({
   searchParams,
 }: {
-  searchParams: Promise<{ preset?: string; from?: string; to?: string; entrada?: string }>;
+  searchParams: Promise<{ range?: string; preset?: string; from?: string; to?: string; mas?: string; entrada?: string }>;
 }) {
   await connection();
   const session = await getMyRestaurant();
   requireRouteAccess(session, "/today");
 
   const restaurantId = session.restaurant.id;
-  const [params, settings] = await Promise.all([searchParams, getRestaurantSettings(restaurantId)]);
+  const [params, settings, tz] = await Promise.all([
+    searchParams,
+    getRestaurantSettings(restaurantId),
+    getReportsTimezoneSettings(restaurantId),
+  ]);
   // Recién iniciada la sesión (login o PIN): cada quien a la pantalla donde trabaja.
   if (params.entrada !== undefined) {
     const entry = getEntryPath(session, settings.billing_enabled);
     if (entry !== "/today") redirect(entry);
   }
 
-  const canDashboard = hasPermission(session, "reports.view");
-  const canInventory = canAccessRoute(session, "/inventory");
-  const [summary, sales, availability, tzSettings, lowStock] = await Promise.all([
-    getDashboardSummary(restaurantId),
-    hasPermission(session, "sales.view") ? getSalesReport(restaurantId, 1) : Promise.resolve(null),
-    getAvailabilityItems(restaurantId).catch((): AvailabilityItem[] => []),
-    canDashboard ? getReportsTimezoneSettings(restaurantId) : Promise.resolve(null),
-    canInventory ? getInventoryAlerts(restaurantId).catch(() => null) : Promise.resolve(null),
-  ]);
-  const dashboardRange = tzSettings
-    ? parseDashboardRange(params, tzSettings.timezone, tzSettings.business_day_cutoff)
-    : null;
-  // A failing dashboard must not take the operational part of Hoy down with it.
-  const [dashboard, topCustomers] = dashboardRange
-    ? await Promise.all([
-        getHomeDashboard(restaurantId, dashboardRange.range.from, dashboardRange.range.to).catch(() => "error" as const),
-        canAccessRoute(session, "/customers")
-          ? listCustomers(restaurantId)
-              .then((all) => all.filter((c) => Number(c.total_spent) > 0).sort((a, b) => Number(b.total_spent) - Number(a.total_spent)).slice(0, 5))
-              .catch(() => null)
-          : Promise.resolve(null),
-      ])
-    : [null, null];
-  const soldOutVariants = availability.filter((i) => !i.available && i.itemType === "variant");
-  const soldOutOptions = availability.filter((i) => !i.available && i.itemType === "modifier_option");
-  const availabilityHref = canAccessRoute(session, "/availability") ? "/availability" : null;
-  const cashOpen = settings.billing_enabled && hasPermission(session, "cash.manage") ? !!(await getOpenCashSessionId(restaurantId)) : null;
+  const range = parsePanelRange(params.range);
+  const timezone = tz.timezone;
+  const cutoff = tz.business_day_cutoff;
+  const today = businessToday(timezone, cutoff);
+  const from = addDays(today, 1 - range.days);
+  const quarter = { restaurantId, from: addDays(today, 1 - QUARTER_DAYS), to: today };
+  const showMore = params.mas !== undefined || params.preset !== undefined;
+  const detailRange = showMore ? parseDashboardRange({ ...params, preset: params.preset ?? DETAIL_PRESET[range.value] }, timezone, cutoff) : null;
 
-  const canOrders = canAccessRoute(session, "/orders");
-  const canKitchen = canAccessRoute(session, "/kitchen");
-  const canTables = canAccessRoute(session, "/tables");
-  const canCash = canAccessRoute(session, "/cash");
-  const canSales = canAccessRoute(session, "/sales");
-  // Misma regla que Caja para "Nuevo pedido" (la vuelve a exigir getOrderBuilderData).
-  const canTakeOrders = isManager(session) || hasPermission(session, "tables") || hasPermission(session, "pos");
+  // El día y la semana siempre hacen falta (cifras de hoy y gráfico); el mes solo si se pide.
+  const dayReport = getSalesReport(restaurantId, 1);
+  const weekReport = getSalesReport(restaurantId, 7);
+  const [salesToday, salesWeek, sales, profit, purchases, stock, summary, availability, cashId, weekNotes, dishes, categories, customers, printing, detail] =
+    await Promise.all([
+      dayReport,
+      weekReport,
+      range.days === 1 ? dayReport : range.days === 7 ? weekReport : getSalesReport(restaurantId, range.days),
+      getProfitReport(restaurantId, range.days).catch(() => null),
+      listPurchases(restaurantId, 300).catch(() => []),
+      getInventoryAlerts(restaurantId).catch(() => null),
+      getDashboardSummary(restaurantId),
+      getAvailabilityItems(restaurantId).catch((): AvailabilityItem[] => []),
+      getOpenCashSessionId(restaurantId).catch(() => null),
+      listSalesNotes(restaurantId, 7).catch(() => []),
+      getSalesByProduct(quarter),
+      getSalesByCategory(quarter),
+      listCustomers(restaurantId).catch(() => []),
+      getPrintingSettings(restaurantId),
+      detailRange
+        ? getHomeDashboard(restaurantId, detailRange.range.from, detailRange.range.to).catch(() => "error" as const)
+        : Promise.resolve(null),
+    ]);
 
-  const inKitchen = summary.accepted_orders + summary.preparing_orders;
-  const openBills = sales?.open_bills ?? null;
-  const today = new Intl.DateTimeFormat("es-EC", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    timeZone: session.restaurant.timezone,
-  }).format(new Date());
+  const bought = purchaseTotals(purchases, from, today);
+  const open = salesToday.open_bills ?? { count: 0, total: 0 };
+  const stockOut = stock?.items.filter((i) => i.stock_qty <= 0).length ?? 0;
+  const stockLow = (stock?.items.length ?? 0) - stockOut;
+  const variants = availability.filter((i) => i.itemType === "variant");
+  const soldOut = variants.filter((i) => !i.available);
+  const week = dayRows({
+    from: salesWeek.from,
+    to: salesWeek.to,
+    sales: salesWeek.by_day,
+    purchases,
+    notes: weekNotes,
+    timezone,
+    cutoff,
+  });
+  const weekIsEmpty = week.every((d) => d.sales === 0 && d.purchases === 0);
+  const topDishes = dishes.ok ? [...dishes.data].sort((a, b) => Number(b.quantity) - Number(a.quantity)).slice(0, 5) : [];
+  const spenders = customers.filter((c) => Number(c.total_spent) > 0).sort((a, b) => Number(b.total_spent) - Number(a.total_spent)).slice(0, 5);
+  const byCustomer = spenders.length >= MIN_DONUT_CUSTOMERS;
+  const donut = byCustomer
+    ? spenders.map((c) => ({ label: c.name, value: Number(c.total_spent) }))
+    : categories.ok
+      ? categories.data.map((c) => ({ label: c.category_name, value: Number(c.gross_sales) }))
+      : [];
 
-  const alerts = [
-    canOrders && {
-      key: "pending",
-      href: "/orders",
-      icon: Inbox,
-      tone: "attention" as const,
-      count: summary.pending_orders,
-      title: "Pedidos por aprobar",
-      detail: summary.pending_orders > 0 ? "Llegaron por QR o esperan aceptación" : "Nada esperando aprobación",
-      cta: "Aprobar",
-    },
-    canOrders && {
-      key: "calls",
-      href: "/orders?view=calls",
-      icon: BellRing,
-      tone: "attention" as const,
-      count: summary.pending_calls,
-      title: "Mesas llamando",
-      detail: summary.pending_calls > 0 ? "Llaman al mesero o piden la cuenta" : "Ninguna mesa está llamando",
-      cta: "Atender",
-    },
-    canOrders && {
-      key: "ready",
+  const query = range.value === "hoy" ? "" : `&range=${range.value}`;
+  const salesHref = range.value === "hoy" ? "/sales" : `/sales?range=${range.value}`;
+  const pending = [
+    { href: "/orders", icon: Inbox, count: summary.pending_orders, one: "pedido por aprobar", many: "pedidos por aprobar" },
+    { href: "/orders?view=calls", icon: BellRing, count: summary.pending_calls, one: "mesa llamando", many: "mesas llamando" },
+    {
       href: settings.kitchen_ready_step ? "/orders?view=ready" : "/orders?view=progress",
       icon: PackageCheck,
-      tone: "money-in" as const,
       count: summary.ready_orders,
-      title: "Listos para entregar",
-      detail: summary.ready_orders > 0 ? "Cocina ya los terminó" : "Nada esperando en el pase",
-      cta: "Entregar",
+      one: "pedido listo para entregar",
+      many: "pedidos listos para entregar",
     },
-    openBills && (canCash || canSales) && {
-      key: "bills",
-      href: canCash ? "/cash" : "/sales",
-      icon: Receipt,
-      tone: "attention" as const,
-      count: openBills.count,
-      title: "Cuentas por cobrar",
-      detail: openBills.count > 0 ? `${formatPrice(Number(openBills.total))} sin cobrar` : "Todas las cuentas cobradas",
-      cta: "Cobrar",
-    },
-    lowStock?.enabled && {
-      key: "stock",
-      href: "/inventory",
-      icon: Boxes,
-      tone: "attention" as const,
-      count: lowStock.items.length,
-      title: "Queda poco",
-      detail:
-        lowStock.items.length > 0
-          ? lowStock.items.map((i) => (i.stock_qty > 0 ? `${i.name}: ${formatQuantity(i.stock_qty, i.unit, "short")}` : `Sin ${i.name}`)).join(" · ")
-          : "Hay suficiente de todo",
-      cta: "Comprar",
-    },
-  ].filter((a): a is Exclude<typeof a, false | null | undefined> => Boolean(a));
-  const pendingAlerts = alerts.filter((a) => a.count > 0).length;
-
-  const actions = [
-    canOrders && { href: "/orders", icon: ClipboardList, title: "Pedidos", description: "Aprobar, seguir y entregar", tone: "attention" as const },
-    canTables && { href: "/tables", icon: LayoutGrid, title: "Mesas", description: "Abrir mesa y tomar pedido", tone: "info" as const },
-    canKitchen && { href: "/kitchen", icon: ChefHat, title: "Cocina", description: "Comandas en preparación", tone: "info" as const },
-    canCash && { href: "/cash", icon: Wallet, title: "Caja", description: "Cobrar y cerrar turno", tone: "money-in" as const },
-    canInventory && { href: "/inventory", icon: Boxes, title: "Inventario", description: "Stock, compras y recetas", tone: "neutral" as const },
-    canSales && { href: "/sales", icon: TrendingUp, title: "Ventas", description: "Lo vendido y por método", tone: "neutral" as const },
-  ].filter((a): a is Exclude<typeof a, false> => Boolean(a));
+  ].filter((p) => p.count > 0);
 
   return (
     <main data-caja className="min-h-full bg-background">
-      <h1 className="sr-only">Hoy</h1>
-      <section
-        aria-label="Cifras de hoy"
-        className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-border bg-card px-4 py-3 md:px-5"
-      >
-        <StatusPill
-          tone={pendingAlerts > 0 ? "attention" : "money-in"}
-          icon={CalendarDays}
-          title={session.restaurant.name}
-          detail={today.charAt(0).toUpperCase() + today.slice(1)}
-        />
-        <div className="flex flex-wrap items-stretch gap-2 border-border sm:border-l sm:pl-4">
-          <StatusMetric label="Pedidos hoy" value={String(summary.orders_today)} tone="info" icon={ClipboardList} />
-          {canKitchen || canOrders ? (
-            <StatusMetric label="En cocina" value={String(inKitchen)} tone={inKitchen > 0 ? "info" : "neutral"} icon={ChefHat} />
-          ) : null}
-          <StatusMetric
-            label="Mesas ocupadas"
-            value={`${summary.occupied_tables}/${summary.total_tables}`}
-            tone={summary.occupied_tables > 0 ? "attention" : "neutral"}
-            icon={LayoutGrid}
-          />
-          {sales && (
-            <StatusMetric label="Vendido hoy" value={formatPrice(Number(sales.summary.total_sold))} tone="money-in" icon={TrendingUp} />
-          )}
-          {cashOpen !== null && (
-            <StatusMetric
-              label="Caja"
-              value={cashOpen ? "Abierta" : "Cerrada"}
-              tone={cashOpen ? "money-in" : (openBills?.count ?? 0) > 0 ? "money-out" : "neutral"}
-              icon={Lock}
-            />
-          )}
-        </div>
-      </section>
+      <div className="mx-auto flex w-full max-w-[90rem] flex-col gap-5 px-4 pt-5 pb-12 md:px-6">
+        <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+          <div className="min-w-0">
+            <h1 className="text-display leading-tight font-bold text-balance text-foreground">{session.restaurant.name}</h1>
+            <p className="text-body text-muted-foreground">
+              Resumen de <strong className="font-semibold text-foreground">{range.sentence}</strong>
+              <span aria-hidden className="mx-2 text-border-strong">|</span>
+              {LONG_DATE.format(new Date(`${today}T00:00:00Z`))}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <RangeSelect value={range.value} />
+            <RefreshButton />
+            <TodayNewOrder canCharge billingEnabled={settings.billing_enabled} />
+          </div>
+        </header>
 
-      <div className="grid items-start gap-4 px-4 py-4 md:px-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-        {alerts.length > 0 && (
-          <TodaySection
-            id="today-attention"
-            title="Necesita atención ahora"
-            icon={Bell}
-            aside={
-              <span
-                className={
-                  pendingAlerts > 0
-                    ? "rounded-full border border-attention-border bg-attention-soft px-2 py-0.5 text-caption font-semibold text-attention-soft-foreground"
-                    : "rounded-full border border-money-in-border bg-money-in-soft px-2 py-0.5 text-caption font-semibold text-money-in-soft-foreground"
-                }
-              >
-                {pendingAlerts > 0 ? `${pendingAlerts} con pendientes` : "Todo al día"}
-              </span>
-            }
-          >
-            <ul className="flex flex-col gap-2 p-3">
-              {alerts.map(({ key, ...a }) => (
-                <AttentionRow key={key} {...a} />
-              ))}
-            </ul>
-          </TodaySection>
+        {pending.length > 0 && (
+          <ul aria-label="Necesita atención ahora" className="flex flex-wrap gap-2">
+            {pending.map(({ icon: Icon, ...p }) => (
+              <li key={p.href}>
+                <Link
+                  href={p.href}
+                  className={cn(
+                    posPressable,
+                    "flex min-h-11 items-center gap-2 rounded-full border border-attention-border bg-attention-soft px-4 text-body-sm font-semibold text-attention-soft-foreground hover:border-attention"
+                  )}
+                >
+                  <Icon className="size-4" aria-hidden />
+                  {plural(p.count, p.one, p.many)}
+                </Link>
+              </li>
+            ))}
+          </ul>
         )}
 
-        <TodaySection id="today-actions" title="Acciones rápidas" icon={Zap} className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
-          <div className="flex flex-col gap-2 p-3">
-            {canTakeOrders && <TodayNewOrder canCharge={canHandleMoney(session)} billingEnabled={settings.billing_enabled} />}
-            {actions.length > 0 && (
-              <ul className="flex flex-col gap-2">
-                {actions.map((a) => (
-                  <QuickAction key={a.href} {...a} />
-                ))}
-              </ul>
-            )}
-          </div>
-        </TodaySection>
-        <TodaySection id="today-summary" title="Resumen de hoy" icon={Sparkles} className="lg:col-start-1">
-          <dl className="grid grid-cols-2 divide-border border-b border-border sm:grid-cols-4 sm:divide-x">
-            <SummaryFact label="Pedidos" value={String(summary.orders_today)} />
-            <SummaryFact label="En cocina" value={String(inKitchen)} />
-            {sales ? (
-              <>
-                <SummaryFact label={sales.source === "bills" ? "Cuentas cobradas" : "Pedidos entregados"} value={String(sales.summary.tickets)} />
-                <SummaryFact label="Ticket promedio" value={formatPrice(Number(sales.summary.avg_ticket))} />
-              </>
+        <section aria-label="Dinero del periodo" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <KpiCard
+            color="violet"
+            icon={ReceiptText}
+            period={range.label}
+            label="Ventas totales"
+            count={plural(sales.summary.tickets, "venta", "ventas")}
+            value={formatPrice(Number(sales.summary.total_sold))}
+            href={salesHref}
+          />
+          <KpiCard
+            color="amber"
+            icon={HandCoins}
+            period="Ahora"
+            label="Por cobrar"
+            count={plural(open.count, "cuenta", "cuentas")}
+            value={formatPrice(Number(open.total))}
+            href="/cash"
+          />
+          <KpiCard
+            color="green"
+            icon={ShoppingBasket}
+            period={range.label}
+            label="Compras"
+            count={plural(bought.count, "compra", "compras")}
+            value={formatPrice(bought.total)}
+            href="/inventory/compras"
+          />
+          <KpiCard
+            color="red"
+            icon={WalletCards}
+            period={range.label}
+            label="Gastos"
+            count={plural(profit?.expenses.length ?? 0, "gasto", "gastos")}
+            value={formatPrice(profit?.expenses_total ?? 0)}
+            href={`/sales?vista=ganancias${query}`}
+          />
+        </section>
+
+        <section aria-label="Para revisar" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <MiniCard
+            figures={[
+              { value: stock?.enabled ? String(stockLow) : "—", label: "Queda poco", tone: stockLow > 0 ? "warn" : undefined },
+              { value: stock?.enabled ? String(stockOut) : "—", label: "Se acabó", tone: stockOut > 0 ? "danger" : undefined },
+            ]}
+            icon={Boxes}
+            color="violet"
+            note={stock?.enabled ? "Insumos" : "Sin activar"}
+            href="/inventory"
+            cta={stock?.enabled ? "Ver inventario" : "Empezar"}
+          />
+          <MiniCard
+            figures={[{ value: String(soldOut.length), label: soldOut.length === 1 ? "Plato agotado" : "Platos agotados", tone: soldOut.length > 0 ? "danger" : undefined }]}
+            icon={CircleSlash}
+            color="red"
+            note={soldOut.length > 0 ? `De ${variants.length} en la carta` : "Todo disponible"}
+            href="/availability"
+            cta="Ver platos"
+          />
+          <MiniCard
+            figures={[{ value: formatPrice(bought.owedTotal), label: "Por pagar a proveedores" }]}
+            icon={Truck}
+            color="orange"
+            note={plural(bought.owedCount, "compra", "compras")}
+            href="/inventory/proveedores"
+            cta="Ver a quién"
+          />
+          <MiniCard
+            figures={[
+              {
+                value: profit ? formatPrice(profit.profit) : "—",
+                label: profit && profit.profit < 0 ? "Pérdida" : "Te queda",
+                tone: profit && profit.profit < 0 ? "danger" : undefined,
+              },
+            ]}
+            icon={PiggyBank}
+            color="teal"
+            note={profit && profit.sold > 0 && profit.cost === 0 ? "Sin la comida" : range.label}
+            href={`/sales?vista=ganancias${query}`}
+            cta="Ver ganancias"
+          />
+        </section>
+
+        <div className="grid gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+          <PanelCard title="Ventas frente a compras" detail="Últimos 7 días" icon={TrendingUp} color="amber">
+            {weekIsEmpty ? (
+              <EmptyNote icon={TrendingUp}>Cuando cobres la primera cuenta de la semana, la curva aparece aquí.</EmptyNote>
             ) : (
-              <>
-                <SummaryFact label="Listos" value={String(summary.ready_orders)} />
-                <SummaryFact label="Mesas libres" value={String(Math.max(0, summary.total_tables - summary.occupied_tables))} />
-              </>
+              <LineChart
+                title="Ventas frente a compras de los últimos 7 días"
+                label="Ventas"
+                secondLabel="Compras"
+                extraLabel="Cuentas cobradas"
+                points={week.map((d) => ({ date: d.date, value: d.sales, second: d.purchases, extra: d.count }))}
+                smooth
+                labels
+              />
             )}
-          </dl>
-          {sales && sales.top_products.length > 0 ? (
-            <div className="flex flex-col gap-2 px-4 py-3">
-              <h3 className="text-meta font-semibold text-muted-foreground">Lo más pedido</h3>
-              <ol className="flex flex-col divide-y divide-border rounded-control border border-border">
-                {sales.top_products.slice(0, 5).map((p, i) => (
-                  <li key={p.name} className="flex items-center gap-3 px-3 py-2.5 text-body-sm">
-                    <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-secondary text-caption font-semibold tabular-nums text-muted-foreground">
-                      {i + 1}
+          </PanelCard>
+          <PanelCard title="Estadísticas rápidas de hoy" icon={Info} color="green">
+            <FactGrid
+              facts={[
+                { label: "Ventas de hoy", value: String(salesToday.summary.tickets), icon: ShoppingCart, color: "neutral" },
+                { label: "Cuenta promedio", value: formatPrice(Number(salesToday.summary.avg_ticket)), icon: Receipt, color: "violet" },
+                { label: "Mesas ocupadas", value: `${summary.occupied_tables} de ${summary.total_tables}`, icon: Armchair, color: "blue" },
+                { label: "Pedidos en cocina", value: String(summary.accepted_orders + summary.preparing_orders), icon: ChefHat, color: "orange" },
+                { label: "Caja", value: cashId ? "Abierta" : "Cerrada", icon: cashId ? LockOpen : Lock, color: cashId ? "green" : "red" },
+                { label: "Platos en la carta", value: String(variants.length), icon: BookOpen, color: "green" },
+              ]}
+            />
+          </PanelCard>
+        </div>
+
+        <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
+          <PanelCard
+            title={byCustomer ? "Mejores clientes" : "Lo que más se vende"}
+            detail={byCustomer ? "Los 5 que más consumen" : "Por categoría, últimos 3 meses"}
+            icon={byCustomer ? Users : ChartColumn}
+            link={byCustomer ? { href: "/customers", label: "Ver clientes" } : { href: `/sales?vista=platos${query}`, label: "Ver platos" }}
+          >
+            {donut.length === 0 ? (
+              <EmptyNote icon={ChartColumn}>Todavía no hay ventas cobradas para comparar.</EmptyNote>
+            ) : (
+              <DonutChart
+                title={byCustomer ? "Consumo de los 5 mejores clientes" : "Ventas por categoría"}
+                center={byCustomer ? "Consumo total" : "Vendido"}
+                items={donut}
+                className="my-auto"
+              />
+            )}
+          </PanelCard>
+          <PanelCard title="Platos que más salen" detail="Últimos 3 meses" icon={Flame} color="amber" link={{ href: `/sales?vista=platos${query}`, label: "Ver todos" }}>
+            {topDishes.length === 0 ? (
+              <EmptyNote icon={Flame}>Aquí sale el orden de los platos más pedidos.</EmptyNote>
+            ) : (
+              <ol className="flex flex-col divide-y divide-border">
+                {topDishes.map((p) => (
+                  <li key={p.product_id ?? p.product_name} className="flex items-center gap-3 py-3">
+                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span className="truncate text-body text-foreground">{p.product_name}</span>
+                      <span className="truncate text-body-sm text-muted-foreground">{p.category_name ?? "Sin categoría"}</span>
                     </span>
-                    <span className="min-w-0 flex-1 truncate text-foreground">{p.name}</span>
-                    <span className="shrink-0 tabular-nums text-muted-foreground">×{p.quantity}</span>
+                    <span className="shrink-0 rounded-full bg-[#E3E1F1] px-3 py-1 text-body-sm font-semibold tabular-nums text-[#322E6B]">
+                      {plural(Number(p.quantity), "vendido", "vendidos")}
+                    </span>
                   </li>
                 ))}
               </ol>
-            </div>
-          ) : (
-            <p className="px-4 py-4 text-meta text-muted-foreground">
-              {sales ? "Todavía no hay ventas hoy. Lo más pedido aparece aquí." : "Los detalles de ventas los ve quien tiene acceso a Ventas."}
-            </p>
-          )}
-        </TodaySection>
-      </div>
+            )}
+          </PanelCard>
+          <PanelCard title="Últimas ventas" detail="Toca una para ver su detalle" icon={Receipt} color="green" link={{ href: "/sales?range=7d", label: "Ver todas" }} className="lg:col-span-2 xl:col-span-1">
+            {weekNotes.length === 0 ? (
+              <EmptyNote icon={Receipt}>Las cuentas que cobres en Caja aparecen aquí.</EmptyNote>
+            ) : (
+              <LatestSales notes={weekNotes.slice(0, 5)} timeZone={timezone} settings={printing} canSetCustomer />
+            )}
+          </PanelCard>
+        </div>
 
-      <div className="grid gap-3 px-4 pb-4 sm:grid-cols-2 md:px-5">
-        <SoldOutCard title="Productos agotados" items={soldOutVariants} icon={CircleSlash} moreHref={availabilityHref} />
-        <SoldOutCard title="Personalizaciones agotadas" items={soldOutOptions} icon={CircleSlash} moreHref={availabilityHref} />
+        {detail && detailRange ? (
+          <section aria-labelledby="today-dashboard" className="flex flex-col gap-3">
+            <header className="flex flex-col gap-2 border-t border-border pt-5 lg:flex-row lg:items-center lg:justify-between">
+              <h2 id="today-dashboard" className="text-title-sm font-bold text-foreground">
+                Ventas del periodo
+              </h2>
+              <TodayRangeFilter timezone={timezone} businessDayCutoff={cutoff} range={detailRange.range} preset={detailRange.preset} />
+            </header>
+            {detail === "error" ? (
+              <p role="alert" className="rounded-card border border-border bg-card p-4 text-meta text-muted-foreground">
+                No pudimos cargar las ventas del periodo. Recarga la página para intentar de nuevo.
+              </p>
+            ) : (
+              <HomeDashboardCards data={detail} topCustomers={byCustomer ? undefined : spenders} />
+            )}
+          </section>
+        ) : (
+          <div className="flex justify-center text-body-sm">
+            <CardLink href={`/today?mas=1${query}`}>Ver más cifras: propinas, canales y días de la semana</CardLink>
+          </div>
+        )}
       </div>
-
-      {dashboard && dashboardRange && tzSettings && (
-        <section aria-labelledby="today-dashboard" className="flex flex-col gap-3 px-4 pb-6 md:px-5">
-          <header className="flex flex-col gap-2 border-t border-border pt-4 lg:flex-row lg:items-center lg:justify-between">
-            <h2 id="today-dashboard" className="flex items-center gap-2 text-body font-semibold text-foreground">
-              <ChartColumn className="size-4 text-muted-foreground" aria-hidden />
-              Ventas del periodo
-            </h2>
-            <TodayRangeFilter
-              timezone={tzSettings.timezone}
-              businessDayCutoff={tzSettings.business_day_cutoff}
-              range={dashboardRange.range}
-              preset={dashboardRange.preset}
-            />
-          </header>
-          {dashboard === "error" ? (
-            <p role="alert" className="rounded-card border border-border bg-card p-4 text-meta text-muted-foreground">
-              No pudimos cargar las ventas del periodo. Recarga la página para intentar de nuevo.
-            </p>
-          ) : (
-            <HomeDashboardCards data={dashboard} topCustomers={topCustomers} />
-          )}
-        </section>
-      )}
     </main>
   );
 }
 
-function SummaryFact({ label, value }: { label: string; value: string }) {
+function EmptyNote({ icon: Icon, children }: { icon: LucideIcon; children: React.ReactNode }) {
   return (
-    <div className="flex flex-col gap-0.5 px-4 py-3">
-      <dt className="text-caption text-muted-foreground">{label}</dt>
-      <dd className="text-lead font-semibold tabular-nums text-foreground">{value}</dd>
+    <div className="flex min-h-48 flex-1 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border px-6 text-center">
+      <Icon className="size-6 text-muted-foreground" aria-hidden />
+      <p className="max-w-xs text-body-sm text-balance text-muted-foreground">{children}</p>
     </div>
   );
 }

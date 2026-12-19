@@ -2628,3 +2628,20 @@ Probado en un Supabase local con la carta real de 60 platos. No se tocó ninguna
 **Errores encontrados y corregidos:** los reportes de ventas contaban platos cancelados; los avisos de error decían siempre "Comprueba tu conexión" aunque la causa fuera otra; "1.200" en un gasto se leía como $1,20.
 
 **Subido a Raíces el 2026-12-18 (16:35):** respaldo previo de la base, migraciones aplicadas sin errores, la app nueva quedó sana (`/api/health` OK, `/login` y la carta 200, `/inventory` pide login) y sin errores en el registro. El inventario queda apagado hasta que la administradora haga el arranque guiado.
+
+---
+
+## 2026-12-19 — Panel de Hoy, Ventas con gráficos y detalle de cada venta (base local)
+
+Probado en la copia local con un mes de ventas inventadas (509 cuentas). Sin migraciones: usa las consultas que ya existían.
+
+| Prueba | Resultado |
+|---|---|
+| Ventas y Vendido de 30 días contra la base | iguales (463 cuentas, $10.545,50) |
+| Compras frente a ventas, tarjetas y últimas ventas en Hoy | coinciden; el periodo cambia las cuatro tarjetas |
+| Buscar por cliente, filtrar por forma de pago, cambiar de página | correcto |
+| Abrir una venta (fila, botón "Ver" y "Últimas ventas") | muestra platos, total, cómo pagó y vuelto; los platos suman el total |
+| Desde el detalle: poner el cliente, Imprimir, PDF | correcto; la lista se actualiza sola |
+| Casi sin datos (2 cuentas, ningún cliente) | sin huecos: la dona pasa a categorías de platos |
+| Computadora 1366 px y celular 390 px | sin desborde; sin errores en la consola |
+| Cliente nuevo | "Cédula" ya elegida al abrir, también al crearlo desde el cobro |
