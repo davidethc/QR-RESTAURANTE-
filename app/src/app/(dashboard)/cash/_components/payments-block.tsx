@@ -1,7 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
-import { Banknote, CircleCheck, CircleEllipsis, CreditCard, Landmark, Loader2, Undo2 } from "lucide-react";
+import { Banknote, CircleCheck, CircleEllipsis, CreditCard, Landmark, Loader2, Printer, Undo2 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,7 @@ import {
 } from "@/components/ui/dialog";
 import { voidPaymentWithRefund } from "@/lib/actions/billing";
 import { notify } from "@/lib/notifications";
+import { chargeCount } from "@/lib/split-progress";
 import { PAYMENT_METHOD_LABEL } from "@/lib/payment-method-labels";
 import { cn, formatPrice } from "@/lib/utils";
 import type { PaymentMethod } from "@/config/constants";
@@ -80,6 +82,8 @@ export function PaymentsBlock({
   const state = paymentState(bill);
   const completed = bill.payments.filter((p) => p.status === "COMPLETED");
   const canVoid = allowVoid && bill.status !== "VOID";
+  // Con varias personas, cada cobro tiene su propia nota de venta.
+  const separate = chargeCount(bill) > 1 || bill.split_mode !== "NONE";
   const preferred = context?.preferredMethod
     ? `${PAYMENT_METHOD_LABEL[context.preferredMethod]}${context.paysWithAmount ? ` con ${formatPrice(context.paysWithAmount)}` : ""}`
     : null;
@@ -106,12 +110,15 @@ export function PaymentsBlock({
           {completed.map((p) => {
             const number = context?.paymentNumbers[p.id];
             const Icon = METHOD_ICON[p.method] ?? CircleEllipsis;
+            const payerName = context?.payers[p.id]?.name;
+            const firstOfCharge = completed.find((o) => o.received_at === p.received_at)?.id === p.id;
             return (
               <li key={p.id} className="flex min-h-14 items-center gap-3 px-3 py-2 text-body-sm">
                 <span className="flex size-10 shrink-0 items-center justify-center rounded-control bg-money-in-soft text-money-in-soft-foreground">
                   <Icon className="size-5" aria-hidden />
                 </span>
                 <span className="min-w-0 flex-1 text-foreground" title={paymentHint(p)}>
+                  {payerName && <span className="block text-body font-semibold">{payerName}</span>}
                   {number !== undefined && <span className="font-semibold">Transacción #{number} · </span>}
                   {paymentLine(p)}
                   {p.tip_amount > 0 && (
@@ -122,6 +129,18 @@ export function PaymentsBlock({
                 <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-money-in-soft px-2 py-0.5 text-caption font-semibold text-money-in-soft-foreground max-sm:hidden">
                   <CircleCheck className="size-3.5" aria-hidden /> Pagado
                 </span>
+                {separate && firstOfCharge && (
+                  <Button asChild variant="outline" className="h-11 shrink-0 px-3 text-meta font-semibold">
+                    <Link
+                      href={`/cash/ticket/${bill.id}?pago=${p.id}&print=1`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`Imprimir la nota de ${payerName ?? "esta persona"}`}
+                    >
+                      <Printer data-icon="inline-start" aria-hidden /> Nota
+                    </Link>
+                  </Button>
+                )}
                 {canVoid && (
                   <Button
                     type="button"

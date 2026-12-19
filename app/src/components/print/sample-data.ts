@@ -1,4 +1,4 @@
-import type { KitchenTicket } from "@/lib/kds";
+import type { ComandaMoney, KitchenTicket } from "@/lib/kds";
 import type { TicketBill } from "@/types/printing";
 
 /** Invented sample for the live preview in Settings → Impresión. */
@@ -32,6 +32,8 @@ export const SAMPLE_TICKET_BILL: TicketBill = {
   ],
   tax: { ratePct: 15, base: 14.78, tax: 2.22 },
 };
+
+export const SAMPLE_KITCHEN_MONEY: ComandaMoney = { lines: { k1: 14, k2: 3 }, shipping: 0, total: 17 };
 
 export const SAMPLE_KITCHEN_TICKET: KitchenTicket = {
   ticket_id: "sample",

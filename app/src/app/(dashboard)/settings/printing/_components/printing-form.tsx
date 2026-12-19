@@ -19,7 +19,7 @@ import { SegmentedControl } from "@/components/shared/segmented-control";
 import { toneSoft } from "@/components/shared/pos-tone";
 import { CustomerTicket } from "@/components/print/customer-ticket";
 import { KitchenPrintTicket } from "@/components/print/kitchen-ticket";
-import { SAMPLE_KITCHEN_TICKET, SAMPLE_TICKET_BILL } from "@/components/print/sample-data";
+import { SAMPLE_KITCHEN_MONEY, SAMPLE_KITCHEN_TICKET, SAMPLE_TICKET_BILL } from "@/components/print/sample-data";
 import { SettingsCard, SettingRow } from "../../_components/settings-card";
 import { savePrintingSettings } from "@/lib/actions/printing";
 import { notify } from "@/lib/notifications";
@@ -147,7 +147,7 @@ export function PrintingForm({ restaurantId, settings }: { restaurantId: string;
         <SettingsCard
           id="print-kitchen"
           title="Comanda de cocina y barra"
-          help="Se imprime desde el aviso de cada comanda nueva o desde Cocina."
+          help="Sale sola al mandar el pedido. Se apaga en Cocina, con “Imprimir al llegar”."
           icon={ChefHat}
           tone="attention"
         >
@@ -240,6 +240,7 @@ export function PrintingForm({ restaurantId, settings }: { restaurantId: string;
                   key={copy ?? "unica"}
                   ticket={SAMPLE_KITCHEN_TICKET}
                   copy={copy}
+                  money={SAMPLE_KITCHEN_MONEY}
                   fontSize={draft.kitchen_ticket_font_size}
                   timeZone={settings.restaurant.timezone}
                 />

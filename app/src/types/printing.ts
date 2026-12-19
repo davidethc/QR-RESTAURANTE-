@@ -54,6 +54,8 @@ export interface TicketBill {
   place_label: string;
   /** Cliente de la nota de venta; null = consumidor final. */
   customer?: { name: string; tax_id: string | null } | null;
+  /** "Cuenta separada 2" o "Parte 1 de 3": la nota es solo de esa persona. */
+  part_label?: string | null;
   /** ISO timestamp shown on the ticket. */
   timestamp: string;
   lines: TicketLine[];

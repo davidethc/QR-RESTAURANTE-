@@ -1,5 +1,6 @@
 import { formatTicketTime, groupKitchenOptions, kitchenFontPx, textLines } from "@/lib/printing";
-import { serviceLabel, type KitchenTicket } from "@/lib/kds";
+import { serviceLabel, ticketNoteLabel, type ComandaMoney, type KitchenTicket } from "@/lib/kds";
+import { formatPrice } from "@/lib/utils";
 import type { ComandaCopy } from "@/lib/printed-comandas";
 import type { PrintFontSize } from "@/types/printing";
 
@@ -11,6 +12,7 @@ export function KitchenPrintTicket({
   fontSize,
   timeZone,
   copy = null,
+  money = null,
   framed = true,
 }: {
   ticket: KitchenTicket;
@@ -18,6 +20,8 @@ export function KitchenPrintTicket({
   timeZone: string;
   /** Quién se queda con este papel; sin valor, la comanda sale sin rótulo. */
   copy?: ComandaCopy | null;
+  /** Precio de cada plato y total; null = no se pudo leer y sale sin precios. */
+  money?: ComandaMoney | null;
   framed?: boolean;
 }) {
   const order = ticket.folio ?? ticket.short_code;
@@ -48,14 +52,28 @@ export function KitchenPrintTicket({
         </p>
       </div>
 
-      <Dashed />
+      {ticket.order_notes && (
+        <div className="border-2 border-black px-[0.5em] py-[0.3em] text-center">
+          <p className="text-[0.7em] font-bold uppercase">{ticketNoteLabel(ticket.order_notes)}</p>
+          {textLines(ticket.order_notes).map((line, i) => (
+            <p key={i} className="text-[1.1em] font-bold uppercase">
+              {line}
+            </p>
+          ))}
+        </div>
+      )}
 
-      <ul className="flex flex-col gap-[0.7em]">
+      {ticket.lines.length > 0 && <Dashed />}
+
+      <ul className="flex flex-col gap-[0.7em] empty:hidden">
         {ticket.lines.map((l) => (
           <li key={l.id} className="flex flex-col">
-            <p className="font-bold">
-              {l.quantity} x {l.product_name}
-              {l.variant_name ? ` · ${l.variant_name}` : ""}
+            <p className="flex items-baseline justify-between gap-[0.5em] font-bold">
+              <span className="min-w-0">
+                {l.quantity} x {l.product_name}
+                {l.variant_name ? ` · ${l.variant_name}` : ""}
+              </span>
+              {money?.lines[l.id] !== undefined && <span className="shrink-0 tabular-nums">{formatPrice(money.lines[l.id])}</span>}
             </p>
             {groupKitchenOptions(l.options).map((g, i) => (
               <p key={i} className="pl-[1em] text-[0.85em]">
@@ -68,17 +86,19 @@ export function KitchenPrintTicket({
         ))}
       </ul>
 
-      {ticket.order_notes && (
+      {money && ticket.lines.length > 0 && (
         <>
           <Dashed />
-          <div>
-            <p className="text-[0.75em] uppercase">Nota del pedido</p>
-            {textLines(ticket.order_notes).map((line, i) => (
-              <p key={i} className="font-bold">
-                {line}
-              </p>
-            ))}
-          </div>
+          {money.shipping > 0 && (
+            <p className="flex items-baseline justify-between gap-[0.5em]">
+              <span>Envío</span>
+              <span className="tabular-nums">{formatPrice(money.shipping)}</span>
+            </p>
+          )}
+          <p className="flex items-baseline justify-between gap-[0.5em] text-[1.15em] font-bold">
+            <span>{ticket.number > 1 ? `Total comanda ${ticket.number}` : "TOTAL"}</span>
+            <span className="tabular-nums">{formatPrice(money.total)}</span>
+          </p>
         </>
       )}
 

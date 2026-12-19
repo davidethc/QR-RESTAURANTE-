@@ -158,6 +158,19 @@ export type RecordPaymentResult = {
   replayed: boolean;
   closed?: boolean;
   bill: Bill;
+  /** El pago se cobró, pero su nombre no se guardó (sale consumidor final). */
+  payer_failed?: boolean;
+};
+
+/** A nombre de quién va un pago en cuentas separadas. */
+export type Payer = { name: string | null; tax_id: string | null };
+
+/** Un pago visto como nota de venta: de quién es y qué platos cubrió. */
+export type PaymentNote = {
+  paymentId: string;
+  number: number | null;
+  payer: Payer | null;
+  items: { orderItemId: string; quantity: number }[];
 };
 
 export type RecordPaymentsResult = {
@@ -166,12 +179,17 @@ export type RecordPaymentsResult = {
   replayed: boolean;
   closed?: boolean;
   bill: Bill;
+  payer_failed?: boolean;
 };
 
 /** Lectura complementaria a bill_json para la hoja de cobro (M07). */
 export type BillPaymentContext = {
   /** payment id -> payments.number (#1, #2...). */
   paymentNumbers: Record<string, number>;
+  /** payment id -> a nombre de quién (solo los que tienen nombre). */
+  payers: Record<string, Payer>;
+  /** order_item_id -> nombres de quienes ya pagaron esa línea. */
+  itemPayers: Record<string, string[]>;
   /** Método que el cliente indicó al pedir ("Método preferido"). */
   preferredMethod: "CASH" | "CARD" | "TRANSFER" | null;
   paysWithAmount: number | null;

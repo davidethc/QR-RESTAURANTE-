@@ -29,11 +29,11 @@ export function CustomerTicket({ settings, bill, framed = true }: { settings: He
     >
       <div className="flex flex-col items-center gap-[0.2em] text-center">
         {restaurant.logo_url && (
-          // eslint-disable-next-line @next/next/no-img-element -- thermal print: plain <img>, grayscale, no optimizer
+          // eslint-disable-next-line @next/next/no-img-element -- thermal print: plain <img>, no optimizer; the filter turns colors into solid black
           <img
             src={restaurant.logo_url}
             alt=""
-            className="mb-1 max-h-[4.5em] max-w-[60%] object-contain grayscale contrast-125"
+            className="mb-1 max-h-[9em] max-w-[70%] object-contain [filter:grayscale(1)_brightness(0.8)_contrast(3)]"
           />
         )}
         <p className="text-[1.15em] font-bold uppercase">{restaurant.name}</p>
@@ -49,6 +49,7 @@ export function CustomerTicket({ settings, bill, framed = true }: { settings: He
       <div className="flex flex-col gap-[0.2em]">
         <p className="text-center font-bold">{title}</p>
         <p>Cuenta #{bill.bill_number}</p>
+        {bill.part_label && <p className="font-bold">{bill.part_label}</p>}
         <p>{bill.place_label}</p>
         <p>{formatTicketDateTime(bill.timestamp, restaurant.timezone)}</p>
       </div>

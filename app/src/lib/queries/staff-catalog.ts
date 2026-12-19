@@ -66,10 +66,14 @@ export interface TicketItemView {
 export interface TicketView {
   id: string;
   number: number;
+  /** Pedido al que pertenece; null si la mesa tiene uno solo. */
+  folio: number | null;
   createdAt: string;
   authorName: string | null;
   /** Ya no se ve en cocina cuando el mesero la marcó lista. */
   ready: boolean;
+  /** Nota de toda la comanda. */
+  notes: string | null;
   items: TicketItemView[];
 }
 
@@ -98,36 +102,41 @@ export async function getTableCustomerName(tableId: string): Promise<string | nu
   return data?.customer_label ?? null;
 }
 
-/** Pedido vigente de la mesa (sesión activa, no cancelado) con sus comandas. */
+/**
+ * Pedido vigente de la mesa (sesión activa, no cancelado) con las comandas de
+ * TODOS sus pedidos: lo que se agrega desde Caja nace como otro pedido de la
+ * misma cuenta. El `id` es el del más reciente, donde va la próxima comanda.
+ */
 export async function getActiveOrderForTable(
   tableId: string
 ): Promise<ActiveOrderView | null> {
   const supabase = await createClient();
-  const { data: order, error } = await supabase
+  const { data: orders, error } = await supabase
     .from("orders")
     .select("id, folio, table_session_id, table_sessions!inner(status)")
     .eq("table_id", tableId)
     .eq("cancelled", false)
     .eq("table_sessions.status", "ACTIVE")
     .not("status", "in", "(REJECTED,CANCELLED)")
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
+    .order("created_at", { ascending: false });
   if (error) throw error;
+  const order = orders[0];
   if (!order) return null;
+  const orderIds = orders.map((o) => o.id);
+  const folioOf = new Map(orders.map((o) => [o.id, o.folio]));
 
   const { data: tickets, error: tErr } = await supabase
     .from("tickets")
-    .select("id, number, created_at, created_by, kitchen_status")
-    .eq("order_id", order.id)
-    .order("number");
+    .select("id, order_id, number, created_at, created_by, kitchen_status, notes")
+    .in("order_id", orderIds)
+    .order("created_at");
   if (tErr) throw tErr;
   const { data: lines, error: lErr } = await supabase
     .from("order_items")
     .select(
       "id, ticket_id, product_id, product_name, quantity, notes, cancelled, unit_price"
     )
-    .eq("order_id", order.id)
+    .in("order_id", orderIds)
     .order("created_at");
   if (lErr) throw lErr;
 
@@ -135,7 +144,7 @@ export async function getActiveOrderForTable(
   const { data: extra } = (await supabase
     .from("order_items")
     .select("id, variant_id" as string)
-    .eq("order_id", order.id)) as unknown as {
+    .in("order_id", orderIds)) as unknown as {
     data: { id: string; variant_id: string | null }[] | null;
   };
   const variantOf = new Map((extra ?? []).map((r) => [r.id, r.variant_id]));
@@ -182,9 +191,11 @@ export async function getActiveOrderForTable(
     tickets: (tickets ?? []).map((t) => ({
       id: t.id,
       number: t.number,
+      folio: orders.length > 1 ? (folioOf.get(t.order_id) ?? null) : null,
       createdAt: t.created_at,
       authorName: t.created_by ? (names.get(t.created_by) ?? null) : null,
       ready: t.kitchen_status === "completed",
+      notes: t.notes,
       items: (lines ?? [])
         .filter((i) => i.ticket_id === t.id)
         .map((i) => ({

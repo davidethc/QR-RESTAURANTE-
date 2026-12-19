@@ -1,33 +1,27 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Check, ChevronDown, CircleCheck, Pencil, Printer, RotateCcw, XCircle, Loader2 } from "lucide-react";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { ArrowLeftRight, Check, ChevronDown, CircleCheck, Loader2, Pencil, Printer, RotateCcw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
-import { cancelOrderItem, editOrderItem } from "@/lib/actions/orders";
+import { editOrderItem } from "@/lib/actions/orders";
 import { completeTicket, returnTicketToPreparation } from "@/lib/actions/kds";
+import { useComandaPrinter } from "@/components/print/comanda-printer";
 import { toneSoft } from "@/components/shared/pos-tone";
+import { ticketNoteLabel } from "@/lib/kds";
 import { notify } from "@/lib/notifications";
 import { cn, formatPrice } from "@/lib/utils";
-import {
-  MAX_REASON_LENGTH,
-  MIN_REASON_LENGTH,
-} from "@/lib/validations/orders";
 import { ProductSheet } from "./product-sheet";
 import type { TicketItemView, TicketView } from "@/lib/queries/staff-catalog";
 import type { StaffProductDetail } from "@/types/menu";
 import type { LinePromo } from "@/lib/actions/promotions";
 import { promotionLabel } from "@/lib/promotions";
 import { PromoChip, PromoPrice } from "../../../../cash/_components/checkout/promo-line";
+import { RemoveDish, SwapDish, type SentDish } from "../../../../cash/_components/new-order/change-dish";
+
+function sentDish(item: TicketItemView, net: number | undefined): SentDish {
+  return { id: item.id, name: item.productName, quantity: item.quantity, amount: net ?? item.unitPrice * item.quantity };
+}
 
 function hour(iso: string) {
   return new Date(iso).toLocaleTimeString("es-EC", {
@@ -37,32 +31,33 @@ function hour(iso: string) {
 }
 
 /**
- * Detalle de comandas del pedido: cada una es desplegable y desde ahí se
- * editan sus productos, se cancela un producto con motivo o se imprime.
+ * Detalle de comandas del pedido: cada una es desplegable y cada plato tiene a
+ * la vista "Cambiar" (por otro de la carta), "Quitar" y "Nota". También se
+ * reimprime (los mismos papeles que desde Cocina).
  * Solo el administrador imprime y marca "Comanda lista", que la quita de la
  * pantalla de cocina (cocina solo mira; el mesero solo envía).
  */
 export function TicketsDetail({
-  tableLabel,
   tickets,
   details,
   linePromos,
+  place,
   canManage = false,
 }: {
-  tableLabel: string;
   tickets: TicketView[];
   details: Record<string, StaffProductDetail>;
   /** Net subtotal and promo snapshot per line (M13); empty until read. */
   linePromos?: Map<string, LinePromo>;
+  /** "Mesa 6 · Lucía". */
+  place: string;
   canManage?: boolean;
 }) {
   const router = useRouter();
   // Collapsed tickets; every ticket starts open, including ones sent later.
   const [closed, setClosed] = useState<Set<string>>(() => new Set());
-  const [editMode, setEditMode] = useState<string | null>(null);
-  const [cancelling, setCancelling] = useState<TicketItemView | null>(null);
+  const [changing, setChanging] = useState<{ action: "swap" | "remove"; dish: SentDish } | null>(null);
   const [editing, setEditing] = useState<{ ticket: TicketView; item: TicketItemView } | null>(null);
-  const [printId, setPrintId] = useState<string | null>(null);
+  const printer = useComandaPrinter();
   const [marking, startMarking] = useTransition();
 
   function setReady(ticketId: string, ready: boolean) {
@@ -80,16 +75,7 @@ export function TicketsDetail({
     });
   }
 
-  useEffect(() => {
-    if (!printId) return;
-    const done = () => setPrintId(null);
-    window.addEventListener("afterprint", done, { once: true });
-    window.print();
-    return () => window.removeEventListener("afterprint", done);
-  }, [printId]);
-
   if (tickets.length === 0) return null;
-  const printing = tickets.find((t) => t.id === printId);
 
   return (
     <section aria-label="Comandas del pedido">
@@ -99,7 +85,7 @@ export function TicketsDetail({
       <ul className="space-y-2">
         {tickets.map((ticket) => {
           const isOpen = !closed.has(ticket.id);
-          const editable = editMode === ticket.id;
+          const emptied = ticket.ready && ticket.items.every((i) => i.cancelled);
           return (
             <li key={ticket.id} className="rounded-card border border-border bg-card shadow-sm">
               <button
@@ -115,7 +101,7 @@ export function TicketsDetail({
                 className="flex min-h-12 w-full items-center justify-between gap-2 rounded-card px-4 py-3 text-left transition-colors duration-150 hover:bg-muted/50 motion-reduce:transition-none"
               >
                 <span className="text-body font-semibold">
-                  Comanda #{ticket.number} · {hour(ticket.createdAt)} · Por{" "}
+                  {ticket.folio !== null && `Pedido #${ticket.folio} · `}Comanda #{ticket.number} · {hour(ticket.createdAt)} · Por{" "}
                   {ticket.authorName ?? "personal"}
                 </span>
                 <span
@@ -125,19 +111,24 @@ export function TicketsDetail({
                   )}
                 >
                   {ticket.ready ? <CircleCheck aria-hidden className="size-3.5" /> : null}
-                  {ticket.ready ? "Lista" : "En cocina"}
+                  {emptied ? "Sin platos" : ticket.ready ? "Lista" : "En cocina"}
                 </span>
                 <ChevronDown className={cn("size-4 shrink-0 transition-transform", isOpen && "rotate-180")} />
               </button>
 
               {isOpen && (
                 <div className="border-t border-border px-4 py-3">
-                  <ul className="space-y-2">
+                  {ticket.notes && (
+                    <p className={cn("mb-3 rounded-control border px-3 py-2 text-body-sm font-semibold", toneSoft.attention)}>
+                      {ticketNoteLabel(ticket.notes)}: {ticket.notes}
+                    </p>
+                  )}
+                  <ul className="divide-y divide-border">
                     {ticket.items.map((item) => {
                       const promo = linePromos?.get(item.id);
                       const hasPromo = !!promo && promo.promo_discount > 0 && !item.cancelled;
                       return (
-                      <li key={item.id} className="flex items-start gap-2">
+                      <li key={item.id} className="flex flex-wrap items-start gap-x-2 gap-y-1.5 py-2.5 first:pt-0">
                         <span className={cn("min-w-0 flex-1", item.cancelled && "line-through opacity-60")}>
                           <span className="block text-body-sm font-medium">
                             {item.quantity} × {item.productName}
@@ -165,28 +156,35 @@ export function TicketsDetail({
                             {formatPrice(promo?.subtotal ?? item.unitPrice * item.quantity)}
                           </span>
                         )}
-                        {editable && !item.cancelled && (
-                          <span className="flex gap-1">
+                        {!item.cancelled && (
+                          <span className="flex w-full flex-wrap gap-2">
                             <Button
                               type="button"
-                              variant="ghost"
-                              size="icon"
-                              className="size-11 rounded-full"
-                              aria-label={`Editar ${item.productName}`}
-                              disabled={!item.productId}
-                              onClick={() => setEditing({ ticket, item })}
+                              variant="outline"
+                              className="h-11 flex-1 rounded-control px-3 text-body-sm font-semibold sm:flex-none"
+                              aria-label={`Cambiar ${item.productName} por otro plato`}
+                              onClick={() => setChanging({ action: "swap", dish: sentDish(item, promo?.subtotal) })}
                             >
-                              <Pencil className="size-4" />
+                              <ArrowLeftRight className="size-4" aria-hidden /> Cambiar
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              className="h-11 flex-1 rounded-control border-money-out-border px-3 text-body-sm font-semibold text-money-out-soft-foreground sm:flex-none"
+                              aria-label={`Quitar ${item.productName}`}
+                              onClick={() => setChanging({ action: "remove", dish: sentDish(item, promo?.subtotal) })}
+                            >
+                              <Trash2 className="size-4" aria-hidden /> Quitar
                             </Button>
                             <Button
                               type="button"
                               variant="ghost"
-                              size="icon"
-                              className="size-11 rounded-full text-destructive"
-                              aria-label={`Cancelar ${item.productName}`}
-                              onClick={() => setCancelling(item)}
+                              className="h-11 rounded-control px-3 text-body-sm font-semibold text-muted-foreground"
+                              aria-label={`Nota de ${item.productName}`}
+                              disabled={!item.productId}
+                              onClick={() => setEditing({ ticket, item })}
                             >
-                              <XCircle className="size-4" />
+                              <Pencil className="size-4" aria-hidden /> Nota
                             </Button>
                           </span>
                         )}
@@ -195,7 +193,7 @@ export function TicketsDetail({
                     })}
                   </ul>
                   <div className="mt-3 flex flex-wrap gap-2">
-                    {canManage && (ticket.ready ? (
+                    {canManage && !emptied && (ticket.ready ? (
                       <Button
                         type="button"
                         variant="outline"
@@ -215,22 +213,14 @@ export function TicketsDetail({
                         {marking ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />} Comanda lista
                       </Button>
                     ))}
-                    <Button
-                      type="button"
-                      variant={editable ? "default" : "outline"}
-                      className="min-h-11 rounded-control"
-                      onClick={() => setEditMode(editable ? null : ticket.id)}
-                    >
-                      <Pencil className="size-4" /> Editar productos
-                    </Button>
-                    {canManage && (
+                    {canManage && printer && (
                       <Button
                         type="button"
                         variant="outline"
                         className="min-h-11 rounded-control"
-                        onClick={() => setPrintId(ticket.id)}
+                        onClick={() => void printer.printById(ticket.id)}
                       >
-                        <Printer className="size-4" /> Imprimir comanda
+                        <Printer className="size-4" /> {printer.printed.has(ticket.id) ? "Reimprimir comanda" : "Imprimir comanda"}
                       </Button>
                     )}
                   </div>
@@ -241,15 +231,17 @@ export function TicketsDetail({
         })}
       </ul>
 
-      {cancelling && (
-        <CancelItemDialog
-          item={cancelling}
-          onClose={() => setCancelling(null)}
-          onDone={() => {
-            setCancelling(null);
-            router.refresh();
-          }}
+      {changing?.action === "swap" && (
+        <SwapDish
+          dish={changing.dish}
+          place={place}
+          channel="pos.tables"
+          onClose={() => setChanging(null)}
+          onDone={() => router.refresh()}
         />
+      )}
+      {changing?.action === "remove" && (
+        <RemoveDish dish={changing.dish} onClose={() => setChanging(null)} onDone={() => router.refresh()} />
       )}
 
       {editing && editing.item.productId && (
@@ -289,116 +281,6 @@ export function TicketsDetail({
           }}
         />
       )}
-
-      {printing && <PrintTicket tableLabel={tableLabel} ticket={printing} />}
     </section>
-  );
-}
-
-function CancelItemDialog({
-  item,
-  onClose,
-  onDone,
-}: {
-  item: TicketItemView;
-  onClose: () => void;
-  onDone: () => void;
-}) {
-  const [reason, setReason] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [pending, start] = useTransition();
-
-  function submit() {
-    if (reason.trim().length < MIN_REASON_LENGTH) {
-      setError(`Escribe el motivo (mínimo ${MIN_REASON_LENGTH} caracteres).`);
-      return;
-    }
-    setError(null);
-    start(async () => {
-      const result = await cancelOrderItem(item.id, reason);
-      if (!result.ok) {
-        setError(result.error);
-        return;
-      }
-      notify.success("Producto cancelado");
-      onDone();
-    });
-  }
-
-  return (
-    <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Cancelar {item.productName}</DialogTitle>
-          <DialogDescription>
-            Queda registrado con el motivo. Cocina verá el producto cancelado.
-          </DialogDescription>
-        </DialogHeader>
-        <div>
-          <label htmlFor="cancel-reason" className="mb-1.5 block text-body-sm font-semibold">
-            Motivo
-          </label>
-          <Textarea
-            id="cancel-reason"
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            maxLength={MAX_REASON_LENGTH}
-            rows={2}
-            aria-invalid={!!error}
-            aria-describedby={error ? "cancel-reason-error" : undefined}
-            className="rounded-control text-body-sm"
-          />
-          {error && (
-            <p id="cancel-reason-error" role="alert" className="mt-1.5 text-body-sm font-medium text-destructive">
-              {error}
-            </p>
-          )}
-        </div>
-        <DialogFooter>
-          <Button type="button" variant="outline" className="min-h-11" disabled={pending} onClick={onClose}>
-            Volver
-          </Button>
-          <Button type="button" variant="destructive" className="min-h-11" disabled={pending} onClick={submit}>
-            {pending && <Loader2 className="size-4 animate-spin" />}
-            Cancelar producto
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-/** Comanda para impresora térmica de 80 mm: solo ella sale al imprimir. */
-function PrintTicket({ tableLabel, ticket }: { tableLabel: string; ticket: TicketView }) {
-  return (
-    <>
-      <style>{`
-        @page { size: 80mm auto; margin: 4mm; }
-        @media print {
-          body * { visibility: hidden !important; }
-          .print-ticket, .print-ticket * { visibility: visible !important; }
-          .print-ticket { position: absolute; left: 0; top: 0; width: 72mm; display: block !important; }
-        }
-      `}</style>
-      <div className="print-ticket hidden font-mono text-[12px] leading-tight text-black">
-        <p className="text-center text-[14px] font-bold">{tableLabel}</p>
-        <p className="text-center">
-          Comanda #{ticket.number} · {hour(ticket.createdAt)}
-        </p>
-        <p className="mb-2 text-center">Por {ticket.authorName ?? "personal"}</p>
-        <hr />
-        {ticket.items
-          .filter((i) => !i.cancelled)
-          .map((i) => (
-            <div key={i.id} className="my-1">
-              <p className="font-bold">
-                {i.quantity} x {i.productName}
-              </p>
-              {i.options.length > 0 && <p>  {i.options.join(", ")}</p>}
-              {i.notes && <p>  {i.notes}</p>}
-            </div>
-          ))}
-      </div>
-    </>
   );
 }

@@ -1,5 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
-import type { KitchenTicketsPayload } from "@/lib/kds";
+import { comandaMoney, type ComandaMoney, type KitchenTicketsPayload } from "@/lib/kds";
 
 export async function getKitchenTickets(
   restaurantId: string,
@@ -16,4 +16,16 @@ export async function getKitchenTickets(
   });
   if (error) throw error;
   return data as unknown as KitchenTicketsPayload;
+}
+
+/** Precios de una comanda para su papel; null si no se pudieron leer. */
+export async function getComandaMoney(ticketId: string): Promise<ComandaMoney | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("tickets")
+    .select("number, orders!inner(shipping_cost), order_items(id, subtotal, cancelled)")
+    .eq("id", ticketId)
+    .maybeSingle();
+  if (error || !data) return null;
+  return comandaMoney(data.order_items, data.number === 1 ? data.orders.shipping_cost : null);
 }

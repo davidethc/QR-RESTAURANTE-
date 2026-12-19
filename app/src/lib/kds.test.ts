@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countPendingTickets, formatTimer, pendingLabel, serviceLabel, timerTone } from "./kds";
+import { comandaMoney, ticketNoteLabel, countPendingTickets, formatTimer, pendingLabel, serviceLabel, timerTone } from "./kds";
 
 const t = { warn_minutes: 10, alert_minutes: 20 };
 
@@ -36,6 +36,26 @@ describe("conteo por comandas", () => {
     expect(n).toBe(2);
     expect(pendingLabel(n)).toBe("2 comandas por preparar");
     expect(pendingLabel(1)).toBe("1 comanda por preparar");
+  });
+});
+
+describe("rótulo de la nota", () => {
+  it("separa el aviso de cambio de una nota escrita por el mesero", () => {
+    expect(ticketNoteLabel("YA NO PREPARAR: 1 x Medio cuy")).toBe("Cambio en el pedido");
+    expect(ticketNoteLabel("todo sin lechuga")).toBe("Nota de toda la comanda");
+  });
+});
+
+describe("precios de la comanda", () => {
+  it("da el precio de cada plato y el total, sin los cancelados", () => {
+    const items = [
+      { id: "a", subtotal: 0.1, cancelled: false },
+      { id: "b", subtotal: 0.2, cancelled: false },
+      { id: "c", subtotal: 5, cancelled: true },
+    ];
+    expect(comandaMoney(items)).toEqual({ lines: { a: 0.1, b: 0.2 }, shipping: 0, total: 0.3 });
+    expect(comandaMoney(items, 1.5)).toMatchObject({ shipping: 1.5, total: 1.8 });
+    expect(comandaMoney([]).total).toBe(0);
   });
 });
 

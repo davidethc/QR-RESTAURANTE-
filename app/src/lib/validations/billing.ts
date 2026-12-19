@@ -4,6 +4,7 @@ import {
   PAYMENT_METHOD,
   SPLIT_MODE,
 } from "@/config/constants";
+import { MAX_LINE_MODIFIERS, orderModifierSchema } from "@/lib/validations/orders";
 
 /**
  * Validaciones de cobro. La base vuelve a validar todo (RPCs de M10); esto
@@ -69,6 +70,12 @@ export const paymentItemSchema = z.object({
   quantity: z.coerce.number().int().min(1),
 });
 
+/** A nombre de quién sale la nota de esa persona (cuentas separadas). */
+const payerSchema = z.object({
+  name: z.string().trim().max(80, "El nombre admite hasta 80 letras."),
+  taxId: z.string().trim().max(20, "La cédula o RUC admite hasta 20 números.").optional(),
+});
+
 export const recordPaymentSchema = z
   .object({
     billId: uuid("Cuenta inválida"),
@@ -83,6 +90,7 @@ export const recordPaymentSchema = z
     idempotencyKey: uuid("Falta la clave de idempotencia"),
     cashSessionId: uuid("Caja inválida").optional(),
     autoClose: z.boolean().default(true),
+    payer: payerSchema.optional(),
   })
   .refine(
     (v) =>
@@ -118,6 +126,7 @@ export const recordPaymentsSchema = z.object({
   items: z.array(paymentItemSchema).max(200).optional(),
   requestId: uuid("Falta la clave de idempotencia"),
   autoClose: z.boolean().default(true),
+  payer: payerSchema.optional(),
 });
 
 export const voidPaymentWithRefundSchema = z.object({
@@ -157,6 +166,8 @@ export const addItemsToBillSchema = z.object({
           .max(200, "La nota del producto admite hasta 200 caracteres.")
           .optional()
           .transform((v) => (v ? v : undefined)),
+        variantId: uuid("Variante inválida").optional(),
+        modifiers: z.array(orderModifierSchema).max(MAX_LINE_MODIFIERS).optional(),
       })
     )
     .min(1, "Agrega al menos un producto.")

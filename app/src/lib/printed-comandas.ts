@@ -55,11 +55,20 @@ function readPrinted(key = PRINTED_KEY): Record<string, number> {
   }
 }
 
+/**
+ * Las comandas salen solas en una computadora mientras nadie lo apague: quien
+ * manda el pedido no tiene que ir a imprimirlo. En un celular no hay impresora.
+ */
+function autoByDefault(): boolean {
+  return !/Android|iPhone|iPad|iPod/i.test(window.navigator?.userAgent ?? "");
+}
+
 function load(): PrintedComandas {
-  let auto = false;
+  let auto = autoByDefault();
   let copies: ComandaCopies = DEFAULT_COPIES;
   try {
-    auto = window.localStorage.getItem(AUTO_KEY) === "1";
+    const chosen = window.localStorage.getItem(AUTO_KEY);
+    if (chosen !== null) auto = chosen === "1";
     if (window.localStorage.getItem(COPIES_KEY) === "1") copies = 1;
   } catch {
     // Sin localStorage (modo privado estricto): nada se recuerda.
@@ -121,8 +130,7 @@ export const printedComandas = {
   },
   setAuto(on: boolean) {
     try {
-      if (on) window.localStorage.setItem(AUTO_KEY, "1");
-      else window.localStorage.removeItem(AUTO_KEY);
+      window.localStorage.setItem(AUTO_KEY, on ? "1" : "0");
     } catch {
       // Sin localStorage no se puede recordar la preferencia.
     }

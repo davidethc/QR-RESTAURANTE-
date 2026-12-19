@@ -9,6 +9,7 @@ import {
   Flame,
   Loader2,
   Pencil,
+  Plus,
   ReceiptText,
   RotateCcw,
   Search,
@@ -30,7 +31,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
-import { NameForField } from "@/components/shared/name-for-field";
+import { ComandaNoteField, NameForField } from "@/components/shared/name-for-field";
 import { QuantityStepper } from "@/components/shared/quantity-stepper";
 import { SegmentedControl } from "@/components/shared/segmented-control";
 import { posPressable, toneSolid, toneSoft } from "@/components/shared/pos-tone";
@@ -44,6 +45,7 @@ import { useStaffCart } from "@/hooks/use-staff-cart";
 import { useIdempotencyKey } from "@/hooks/use-idempotency-key";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import type { TicketView } from "@/lib/queries/staff-catalog";
+import { useLiveActions } from "@/app/(dashboard)/_components/staff-live-provider";
 import { ProductSheet, type SheetProduct } from "./product-sheet";
 import { TicketsDetail } from "./tickets-detail";
 import { useActivePromotions, useCartPromoEstimate, useLinePromos } from "./use-order-promos";
@@ -100,6 +102,7 @@ export function StaffOrderBuilder({
   canManageTickets?: boolean;
 }) {
   const router = useRouter();
+  const { afterMutation } = useLiveActions();
   const cart = useStaffCart();
   const promos = useActivePromotions("pos.tables");
   const isWide = useMediaQuery("(min-width: 1024px)");
@@ -114,6 +117,7 @@ export function StaffOrderBuilder({
   const [confirmExit, setConfirmExit] = useState(false);
   const [pulse, setPulse] = useState<string | null>(null);
   const [nameFor, setNameFor] = useState(customerName ?? "");
+  const [note, setNote] = useState("");
 
   // Misma clave mientras el pedido no cambie: reintentar "Enviar" tras un
   // corte de red no duplica la comanda en cocina.
@@ -128,7 +132,7 @@ export function StaffOrderBuilder({
       })),
     [cart.items]
   );
-  const requestKey = useIdempotencyKey(JSON.stringify([orderId, orderLines]));
+  const requestKey = useIdempotencyKey(JSON.stringify([orderId, orderLines, note]));
 
   const available = useMemo(
     () =>
@@ -207,7 +211,7 @@ export function StaffOrderBuilder({
     });
   }
 
-  function handleSave() {
+  function handleSave(sendToKitchen: boolean) {
     if (cart.items.length === 0) {
       setSaveError("Agrega al menos un producto");
       return;
@@ -220,6 +224,8 @@ export function StaffOrderBuilder({
         tableId,
         items: orderLines,
         requestId: requestKey.get(),
+        notes: note,
+        sendToKitchen,
         ...(trimmedName !== (customerName ?? "") ? { customerName: trimmedName } : {}),
       });
       if (!result.ok) {
@@ -229,8 +235,10 @@ export function StaffOrderBuilder({
       }
       requestKey.renew();
       cart.clear();
+      setNote("");
       setTicketOpen(false);
-      notify.success(`Comanda #${result.data.ticketNumber} enviada a cocina`);
+      notify.success(sendToKitchen ? `Comanda #${result.data.ticketNumber} enviada a cocina` : "Agregado a la mesa, sin enviar a cocina");
+      afterMutation();
       router.refresh();
     });
   }
@@ -279,7 +287,7 @@ export function StaffOrderBuilder({
         </h2>
         {cart.items.length === 0 ? (
           <p className="rounded-card border border-dashed border-border px-4 py-8 text-center text-body-sm text-muted-foreground">
-            Toca un producto para agregarlo.
+            {view === "menu" ? "Toca un producto para agregarlo." : "¿Piden algo más? Toca «Agregar productos»."}
           </p>
         ) : (
           <ul className="flex flex-col divide-y divide-border">
@@ -366,6 +374,7 @@ export function StaffOrderBuilder({
           </p>
         )}
         <NameForField value={nameFor} onChange={setNameFor} />
+        <ComandaNoteField value={note} onChange={setNote} />
         {promoOff > 0 && (
           <p className="flex items-center justify-between gap-2 text-body-sm text-attention-soft-foreground">
             <span className="flex items-center gap-1.5">
@@ -384,11 +393,19 @@ export function StaffOrderBuilder({
         <button
           type="button"
           disabled={saving}
-          onClick={handleSave}
+          onClick={() => handleSave(true)}
           className={cn(posPressable, "flex min-h-14 items-center justify-center gap-2 rounded-button text-lead font-semibold shadow-md", toneSolid.neutral)}
         >
           {saving ? <Loader2 className="size-5 animate-spin" aria-hidden /> : <ChefHat className="size-5" aria-hidden />}
           Enviar a cocina
+        </button>
+        <button
+          type="button"
+          disabled={saving}
+          onClick={() => handleSave(false)}
+          className={cn(posPressable, "flex min-h-12 items-center justify-center rounded-button border-2 border-border bg-card px-3 text-body-sm font-semibold text-foreground hover:bg-muted")}
+        >
+          Solo agregar · ya lo entregué
         </button>
       </div>
     </div>
@@ -418,7 +435,7 @@ export function StaffOrderBuilder({
             value={view}
             onValueChange={setView}
             options={[
-              { value: "menu", label: "Carta" },
+              { value: "menu", label: "Agregar" },
               { value: "sent", label: <span className="tabular-nums">Ya enviado · {tickets.length}</span> },
             ]}
           />
@@ -569,7 +586,14 @@ export function StaffOrderBuilder({
           </>
         ) : (
           <section aria-label="Ya enviado" className="min-h-0 overflow-y-auto overscroll-contain p-3 pb-28 md:p-4 lg:pb-4">
-            <TicketsDetail tableLabel={tableLabel} tickets={tickets} details={details} linePromos={linePromos} canManage={canManageTickets} />
+            <button
+              type="button"
+              onClick={() => setView("menu")}
+              className={cn(posPressable, "mb-4 flex min-h-14 w-full items-center justify-center gap-2 rounded-button text-lead font-semibold shadow-md", toneSolid["money-in"])}
+            >
+              <Plus className="size-5" aria-hidden /> Agregar productos
+            </button>
+            <TicketsDetail tickets={tickets} details={details} linePromos={linePromos} place={customerName ? `${tableLabel} · ${customerName}` : tableLabel} canManage={canManageTickets} />
           </section>
         )}
 

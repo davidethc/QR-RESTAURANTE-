@@ -12,20 +12,22 @@ export interface ChargeAmounts {
 }
 
 /**
- * Pure part of the charge sheet math (tested without React). Pay by item
- * values each line by its NET subtotal (after promotions): a unit is worth
- * subtotal / quantity and the last unit absorbs the rounding to the cent.
- * Manual bill discounts stay out, as before; the amount is capped at the
- * balance. It does not decide money: record_payment validates the payment.
+ * Pure part of the charge sheet math (tested without React). Separate
+ * accounts value each line by its NET subtotal (after promotions): a unit is
+ * worth subtotal / quantity and the last unit absorbs the rounding to the
+ * cent. Manual discounts are shared: one on a line lowers that line, one on
+ * the whole bill lowers everybody in proportion. Whoever takes everything that
+ * is left pays the balance, so no cent is ever lost between people. It does
+ * not decide money: record_payment validates the payment.
  */
-export function computeChargeAmounts(bill: Bill | null, selectedItems: Record<string, boolean>): ChargeAmounts {
+export function computeChargeAmounts(bill: Bill | null, selectedUnits: Record<string, number>): ChargeAmounts {
   const remainingByItem: Record<string, number> = {};
   if (!bill) return { remainingByItem, paymentItems: undefined, suggestedAmount: 0 };
 
   for (const order of bill.orders) {
     if (!order.billable) continue;
     for (const item of order.items) {
-      remainingByItem[item.id] = item.quantity - (bill.items_paid_qty[item.id] ?? 0);
+      remainingByItem[item.id] = item.cancelled ? 0 : item.quantity - (bill.items_paid_qty[item.id] ?? 0);
     }
   }
 
@@ -34,22 +36,37 @@ export function computeChargeAmounts(bill: Bill | null, selectedItems: Record<st
     return { remainingByItem, paymentItems: undefined, suggestedAmount };
   }
 
+  const lineDiscount = new Map<string, number>();
+  let lineDiscounts = 0;
+  for (const d of bill.discounts ?? []) {
+    if (!d.order_item_id) continue;
+    lineDiscount.set(d.order_item_id, (lineDiscount.get(d.order_item_id) ?? 0) + d.amount);
+    lineDiscounts += d.amount;
+  }
+  const beforeBillDiscount = (bill.subtotal ?? 0) - lineDiscounts;
+  const billFactor = (bill.discounts ?? []).length > 0 && beforeBillDiscount > 0 ? bill.total / beforeBillDiscount : 1;
+
   const list: { order_item_id: string; quantity: number }[] = [];
   let sum = 0;
+  let takesAll = true;
   for (const order of bill.orders) {
     for (const item of order.items) {
       const remaining = remainingByItem[item.id] ?? 0;
-      if (!selectedItems[item.id] || remaining <= 0) continue;
-      list.push({ order_item_id: item.id, quantity: remaining });
-      sum += splitItemAmount(item, item.quantity - remaining, remaining);
+      if (remaining <= 0) continue;
+      const units = Math.min(Math.max(0, Math.trunc(selectedUnits[item.id] ?? 0)), remaining);
+      if (units < remaining) takesAll = false;
+      if (units === 0) continue;
+      list.push({ order_item_id: item.id, quantity: units });
+      const net = { quantity: item.quantity, subtotal: item.subtotal - (lineDiscount.get(item.id) ?? 0) };
+      sum += splitItemAmount(net, item.quantity - remaining, units);
     }
   }
-  const paymentItems = list.length > 0 ? list : undefined;
-  const suggestedAmount = paymentItems ? Math.min(roundCents(sum), bill.balance) : 0;
-  return { remainingByItem, paymentItems, suggestedAmount };
+  if (list.length === 0) return { remainingByItem, paymentItems: undefined, suggestedAmount: 0 };
+  const suggestedAmount = takesAll ? bill.balance : Math.min(roundCents(sum * billFactor), bill.balance);
+  return { remainingByItem, paymentItems: list, suggestedAmount };
 }
 
-/** Charge sheet amounts derived from the bill returned by the RPC and the checked items. */
-export function useChargeAmounts(bill: Bill | null, selectedItems: Record<string, boolean>): ChargeAmounts {
-  return useMemo(() => computeChargeAmounts(bill, selectedItems), [bill, selectedItems]);
+/** Charge sheet amounts derived from the bill returned by the RPC and the chosen units. */
+export function useChargeAmounts(bill: Bill | null, selectedUnits: Record<string, number>): ChargeAmounts {
+  return useMemo(() => computeChargeAmounts(bill, selectedUnits), [bill, selectedUnits]);
 }

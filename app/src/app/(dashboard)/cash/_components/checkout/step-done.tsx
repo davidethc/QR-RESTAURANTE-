@@ -20,6 +20,11 @@ export interface LastPayment {
   change: number;
   methodLabel: string;
   replayed?: boolean;
+  /** A nombre de quién ("" = consumidor final). */
+  payerName?: string;
+  paymentId?: string | null;
+  /** Cuenta dividida: esta persona tiene su propia nota de venta. */
+  separate?: boolean;
 }
 
 /**
@@ -67,10 +72,43 @@ export function StepDone({
   const printTicket = (
     <Button asChild variant="outline" className="h-14 flex-1 px-5 text-body font-semibold">
       <Link href={`/cash/ticket/${bill.id}?print=1`} target="_blank" rel="noopener noreferrer">
-        <Printer aria-hidden /> Imprimir nota de venta
+        <Printer aria-hidden /> {last?.separate ? "Nota de toda la mesa" : "Imprimir nota de venta"}
       </Link>
     </Button>
   );
+
+  const personNote =
+    last?.separate && last.paymentId ? (
+      <Button asChild variant="outline" className="h-auto min-h-14 min-w-0 flex-1 px-4 py-2 text-body font-semibold whitespace-normal">
+        <Link href={`/cash/ticket/${bill.id}?pago=${last.paymentId}&print=1`} target="_blank" rel="noopener noreferrer">
+          <Printer aria-hidden /> Imprimir nota de {last.payerName || "esta persona"}
+        </Link>
+      </Button>
+    ) : null;
+
+  const viewDetail = (
+    <Button asChild variant="outline" className="h-14 flex-1 px-5 text-body font-semibold">
+      <Link href={`/cash/ticket/${bill.id}`} target="_blank" rel="noopener noreferrer">
+        <FileText aria-hidden /> Ver detalle
+      </Link>
+    </Button>
+  );
+
+  // La nota de esta persona va en el pie, siempre a la vista; lo demás baja aquí.
+  const otherNotes = personNote ? (
+    <div className="flex w-full flex-wrap gap-2">
+      {pendingBalance ? (
+        <Button type="button" variant="outline" className="h-12 flex-1 px-5 text-body-sm font-semibold" onClick={onFinish}>
+          Ver cuenta
+        </Button>
+      ) : (
+        <>
+          {printTicket}
+          {viewDetail}
+        </>
+      )}
+    </div>
+  ) : null;
 
   const change =
     last && last.change > 0 ? (
@@ -85,7 +123,7 @@ export function StepDone({
   const footer = pendingBalance ? (
     <StepFooter
       backLabel="Ver cuenta"
-      onBack={onFinish}
+      onBack={personNote ? undefined : onFinish}
       primaryArrow
       primaryLabel={
         nextPerson ? (
@@ -101,20 +139,20 @@ export function StepDone({
         )
       }
       onPrimary={onNextPerson}
-    />
+    >
+      {personNote}
+    </StepFooter>
   ) : bill.can_close ? (
     <StepFooter primaryLabel="Cerrar cuenta y liberar" onPrimary={onCloseBill} pending={closePending} needsNetwork>
-      {paid && printTicket}
+      {personNote ?? (paid && printTicket)}
     </StepFooter>
   ) : (
     <StepFooter primaryLabel="Listo" primaryTone="neutral" onPrimary={onFinish}>
-      {(closed || paid) && printTicket}
-      {closed && (
-        <Button asChild variant="outline" className="h-14 flex-1 px-5 text-body font-semibold">
-          <Link href={`/cash/ticket/${bill.id}`} target="_blank" rel="noopener noreferrer">
-            <FileText aria-hidden /> Ver detalle
-          </Link>
-        </Button>
+      {personNote ?? (
+        <>
+          {(closed || paid) && printTicket}
+          {closed && viewDetail}
+        </>
       )}
     </StepFooter>
   );
@@ -140,13 +178,14 @@ export function StepDone({
             </div>
           </div>
           {change}
+          {otherNotes}
           {!bill.can_close && <KitchenNotice />}
           {onBillChange && <CustomerPicker bill={bill} onBillChange={onBillChange} />}
           <section aria-labelledby="done-products" className="flex flex-col gap-2">
             <h3 id="done-products" className="text-body font-semibold text-foreground">
               Productos del pedido
             </h3>
-            <ChargeTicket bill={bill} remainingByItem={{}} selectedItems={{}} onToggleItem={() => {}} selectable={false} />
+            <ChargeTicket bill={bill} selectable={false} />
           </section>
           <BillTotals bill={bill} />
           {bill.payments.length > 0 && (
@@ -176,6 +215,7 @@ export function StepDone({
 
         <div className="flex w-full max-w-md flex-col gap-4 text-left">
           {change}
+          {otherNotes}
 
           {closed && onBillChange && <CustomerPicker bill={bill} onBillChange={onBillChange} />}
 

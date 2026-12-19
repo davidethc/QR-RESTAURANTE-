@@ -1,8 +1,9 @@
 "use client";
 
 import { createClient } from "@/lib/supabase/client";
+import { comandaMoney, type ComandaMoney } from "@/lib/kds";
 import { parseStaffCounters, type StaffCounters } from "@/lib/staff-counters";
-import type { KitchenTicketsPayload } from "@/lib/kds";
+import type { KitchenTicket, KitchenTicketsPayload } from "@/lib/kds";
 import type { KitchenTicketsQuery } from "@/lib/validations/kds";
 import type { OrderStatus, CallStatus } from "@/config/constants";
 import type { StaffOrder, StaffWaiterCall } from "@/types/staff";
@@ -89,6 +90,28 @@ export async function readKitchenTickets(
   });
   if (error) throw error;
   return data as unknown as KitchenTicketsPayload;
+}
+
+/** Una comanda por su id, esté en cocina o ya lista; null si no aparece. */
+export async function readKitchenTicket(restaurantId: string, ticketId: string): Promise<KitchenTicket | null> {
+  for (const status of ["pending", "completed"] as const) {
+    const { tickets } = await readKitchenTickets({ restaurantId, status, limit: 200 });
+    const found = tickets.find((t) => t.ticket_id === ticketId);
+    if (found) return found;
+  }
+  return null;
+}
+
+/** Precio de cada plato vigente de una comanda y su total (con el envío, en la primera). */
+export async function readComandaMoney(ticketId: string): Promise<ComandaMoney> {
+  const supabase = createClient();
+  const { data, error } = await supabase
+    .from("tickets")
+    .select("number, orders!inner(shipping_cost), order_items(id, subtotal, cancelled)")
+    .eq("id", ticketId)
+    .single();
+  if (error) throw error;
+  return comandaMoney(data.order_items, data.number === 1 ? data.orders.shipping_cost : null);
 }
 
 /** Tamaño de letra de la comanda y zona horaria, para imprimir desde el navegador. */

@@ -16,14 +16,17 @@ import { toast } from "sonner";
 import { useLiveEvents } from "@/app/(dashboard)/_components/staff-live-provider";
 import { KitchenPrintTicket } from "@/components/print/kitchen-ticket";
 import { playAlertSound } from "@/lib/alert-sound";
-import { serviceLabel, type KitchenTicket } from "@/lib/kds";
+import { serviceLabel, type ComandaMoney, type KitchenTicket } from "@/lib/kds";
+import { notify } from "@/lib/notifications";
 import { comandaCopies, printedComandas, type ComandaCopy } from "@/lib/printed-comandas";
-import { readKitchenTickets, readPrintingSettings } from "@/lib/queries/staff-client";
+import { readComandaMoney, readKitchenTicket, readKitchenTickets, readPrintingSettings } from "@/lib/queries/staff-client";
 import type { PrintFontSize } from "@/types/printing";
 
 interface ComandaPrinterValue {
   /** Imprime ya, en esta misma pantalla: sin pestaña nueva ni esperar al servidor. */
   print: (ticket: KitchenTicket) => void;
+  /** Igual que `print`, desde una pantalla que solo conoce el id (Mesas). */
+  printById: (ticketId: string) => Promise<void>;
   printed: ReadonlySet<string>;
   /** Este equipo imprime solo cada comanda nueva apenas llega. */
   auto: boolean;
@@ -34,6 +37,7 @@ interface ComandaPrinterValue {
 interface PrintJob {
   ticket: KitchenTicket;
   copy: ComandaCopy | null;
+  money: ComandaMoney | null;
 }
 
 const ComandaPrinterContext = createContext<ComandaPrinterValue | null>(null);
@@ -45,7 +49,18 @@ export function useComandaPrinter(): ComandaPrinterValue | null {
 
 const NOTICE_MS = 30_000;
 const BACKGROUND_TAB_DELAY_MS = 600;
+/** Dos intentos de leer los precios; si ninguno llega, la comanda sale igual. */
+const MONEY_TIMEOUT_MS = 2500;
 const FALLBACK_SETTINGS = { fontSize: "normal" as PrintFontSize, timeZone: "America/Guayaquil" };
+
+async function comandaMoneyOrNull(ticketId: string): Promise<ComandaMoney | null> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const timeout = new Promise<null>((resolve) => window.setTimeout(() => resolve(null), MONEY_TIMEOUT_MS));
+    const money = await Promise.race([readComandaMoney(ticketId).catch(() => null), timeout]);
+    if (money) return money;
+  }
+  return null;
+}
 
 /**
  * Impresora de comandas del administrador (la impresora está en caja).
@@ -55,11 +70,13 @@ const FALLBACK_SETTINGS = { fontSize: "normal" as PrintFontSize, timeZone: "Amer
  *   pestaña nueva que tardaba ~2 s en cargar antes del diálogo.
  * - Avisa de cada comanda nueva desde CUALQUIER pantalla (sonido y "Imprimir"
  *   en el aviso), así el administrador puede quedarse en Caja.
- * - Con "Imprimir al llegar" activado en este equipo, la imprime sola. Junto
- *   con Chrome en modo `--kiosk-printing` sale directo, sin diálogo.
+ * - Con "Imprimir al llegar" (de entrada activado en una computadora) la imprime
+ *   sola, venga de Caja, de Mesas o del celular del mesero. Junto con Chrome en modo `--kiosk-printing` sale directo, sin diálogo.
  * - Saca dos papeles por comanda, "Cocina" y "Copia caja" (en Configuración →
  *   Impresión se deja en uno). Cada papel es una impresión aparte y no un salto
  *   de página: así la impresora térmica corta entre los dos como siempre.
+ * - Cada papel lleva el nombre del cliente, si lo dieron, el precio de cada
+ *   plato y el total.
  * - Recuerda en este equipo qué comandas ya se imprimieron ("Reimprimir").
  */
 export function ComandaPrinter({
@@ -88,13 +105,30 @@ export function ComandaPrinter({
       .catch(() => setSettings(FALLBACK_SETTINGS));
   }, [restaurantId]);
 
+  /** Comandas esperando sus precios: un segundo toque no las manda dos veces. */
+  const preparing = useRef(new Set<string>());
   const print = useCallback(
     (ticket: KitchenTicket) => {
+      const id = ticket.ticket_id;
+      if (preparing.current.has(id)) return;
+      preparing.current.add(id);
       loadSettings();
-      const jobs = comandaCopies(printedComandas.getSnapshot().copies).map((copy) => ({ ticket, copy }));
-      setQueue((q) => (q.some((j) => j.ticket.ticket_id === ticket.ticket_id) ? q : [...q, ...jobs]));
+      void comandaMoneyOrNull(id).then((money) => {
+        preparing.current.delete(id);
+        const jobs = comandaCopies(printedComandas.getSnapshot().copies).map((copy) => ({ ticket, copy, money }));
+        setQueue((q) => (q.some((j) => j.ticket.ticket_id === id) ? q : [...q, ...jobs]));
+      });
     },
     [loadSettings]
+  );
+
+  const printById = useCallback(
+    async (ticketId: string) => {
+      const ticket = await readKitchenTicket(restaurantId, ticketId).catch(() => null);
+      if (ticket) print(ticket);
+      else notify.error("No se pudo leer la comanda. Intenta de nuevo.");
+    },
+    [restaurantId, print]
   );
 
   const current = settings ? queue[0] : undefined;
@@ -141,7 +175,7 @@ export function ComandaPrinter({
       playAlertSound();
       const place = serviceLabel(ticket);
       const items = ticket.lines.reduce((n, l) => n + l.quantity, 0);
-      const description = `${items} ${items === 1 ? "producto" : "productos"}`;
+      const description = items === 0 ? "Cambio en el pedido" : `${items} ${items === 1 ? "producto" : "productos"}`;
       if (autoRef.current) {
         print(ticket);
         toast.success(`Imprimiendo comanda · ${place}`, { description, duration: 4000 });
@@ -202,8 +236,8 @@ export function ComandaPrinter({
 
   const setAuto = useCallback((on: boolean) => printedComandas.setAuto(on), []);
   const value = useMemo<ComandaPrinterValue | null>(
-    () => (enabled ? { print, printed: store.printed, auto: store.auto, setAuto } : null),
-    [enabled, print, store.printed, store.auto, setAuto]
+    () => (enabled ? { print, printById, printed: store.printed, auto: store.auto, setAuto } : null),
+    [enabled, print, printById, store.printed, store.auto, setAuto]
   );
 
   return (
@@ -217,6 +251,7 @@ export function ComandaPrinter({
             <KitchenPrintTicket
               ticket={current.ticket}
               copy={current.copy}
+              money={current.money}
               fontSize={settings.fontSize}
               timeZone={settings.timeZone}
               framed={false}

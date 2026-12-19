@@ -7,13 +7,14 @@ import { getTableSession } from "@/lib/session";
 import { dbFailure } from "@/lib/db-errors";
 import {
   addTicketSchema,
-  cancelOrderItemSchema,
+  changeOrderItemSchema,
   cancelOrderWithReasonSchema,
   editOrderItemSchema,
   reopenTableSchema,
   openTableSchema,
   transferOrderSchema,
   type AddTicketInput,
+  type ChangeOrderItemInput,
   customerOrderSchema,
   staffOrderSchema,
   type CustomerOrderInput,
@@ -266,12 +267,15 @@ export async function addTicket(
     if (named.error) return dbFailure(named.error, "setTableCustomerName");
   }
 
-  const { data, error } = await supabase.rpc("add_ticket", {
+  const args = {
     p_order_id: parsed.data.orderId as string,
     p_items: toRpcItems(parsed.data.items),
     p_request_id: parsed.data.requestId,
     p_table_id: parsed.data.tableId,
-  });
+  };
+  const { data, error } = parsed.data.sendToKitchen
+    ? await supabase.rpc("add_ticket", { ...args, p_notes: parsed.data.notes || undefined })
+    : await callUntypedRpc(supabase, "add_ticket_delivered", args);
   if (error) return dbFailure(error, "addTicket");
 
   const r = data as {
@@ -294,20 +298,25 @@ export async function addTicket(
   };
 }
 
-/** Cancela un producto de una comanda ya enviada (motivo obligatorio, auditado). */
-export async function cancelOrderItem(
-  orderItemId: string,
-  reason: string
-): Promise<ActionResult> {
-  const parsed = cancelOrderItemSchema.safeParse({ orderItemId, reason });
+/**
+ * Cambia un plato ya enviado por otro, o lo quita, en un solo paso. Con
+ * `notifyKitchen` sale una comanda que dice qué ya no se prepara (y lo nuevo).
+ */
+export async function changeOrderItem(input: ChangeOrderItemInput): Promise<ActionResult> {
+  const parsed = changeOrderItemSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) };
+  const v = parsed.data;
 
   const supabase = await createClient();
-  const { error } = await supabase.rpc("cancel_order_item", {
-    p_order_item_id: parsed.data.orderItemId,
-    p_reason: parsed.data.reason,
+  const { error } = await callUntypedRpc(supabase, "change_order_item", {
+    p_order_item_id: v.orderItemId,
+    p_request_id: v.requestId,
+    p_quantity: v.quantity,
+    p_new_item: v.newItem ? toRpcItems([v.newItem])[0] : null,
+    p_reason: v.reason ?? null,
+    p_notify_kitchen: v.notifyKitchen,
   });
-  if (error) return dbFailure(error, "cancelOrderItem");
+  if (error) return dbFailure(error, "changeOrderItem");
 
   revalidateTables();
   return { ok: true, data: undefined };

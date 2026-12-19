@@ -2677,3 +2677,82 @@ En Caja → Nuevo pedido → Mesa está el mismo campo "A nombre de" que en Mesa
 | Sin nombre | funciona igual que antes |
 | Mesero desde el celular | igual que antes |
 | "Imprimir al llegar" en Sí y venta "Para comer aquí · cobrar después" | salen los 2 papeles solos, con "Para comer aquí #N" |
+
+---
+
+## 2026-12-19 — Comanda con total y nota general, cuentas separadas con nombre y logo en la nota de venta (base local)
+
+Lleva una migración compatible con la app anterior: `20261219130000_nota_de_comanda_y_pagos_con_nombre.sql`. Prueba SQL: `supabase/tests/nota_de_comanda_y_pagos_con_nombre.sql` (10 casos, con ROLLBACK).
+
+| Prueba | Resultado |
+|---|---|
+| "Enviar a cocina · cobrar después" desde Caja | salen solos los 2 papeles (Cocina y Copia caja) con nombre y total; ninguna nota de venta |
+| Enviar desde Mesas en la computadora | los mismos 2 papeles, con la nota de cada plato |
+| Mesero desde el celular | los 2 papeles salen en la computadora de Caja |
+| "Reimprimir comanda" en Cocina y en Mesas | los mismos 2 papeles (antes Mesas sacaba uno solo, sin nombre ni total) |
+| Nota general | sale arriba en Cocina y en los 2 papeles |
+| Sin señal para leer el total / sin conexión en vivo | los papeles salen igual (sin total en el primer caso, a los 3,3 s) |
+| "Imprimir al llegar" en No | no imprime, solo avisa |
+| Mesa a la que solo le escanearon el QR | figura libre |
+| Cuenta de $36,50 en dos personas, con 2 de 3 jarras para una | $12,00 y $24,50; cuenta cerrada en cero |
+| Nota de cada persona | solo sus platos, su nombre y cédula, su forma de pago y su vuelto |
+| Nota de toda la mesa | todos los platos y los dos pagos |
+| Nota de venta con logo lento (1,5 s) | espera al logo antes de imprimir |
+
+**Pendiente en la impresora real:** ver cómo sale el logo.
+
+**Subido a Raíces el 2026-12-19 (13:50)** con respaldo previo, migración, logo y app. `/api/health`, `/login` y la carta responden 200; los pedidos abiertos en ese momento quedaron intactos (4 antes y 4 después).
+
+---
+
+## 2026-12-19 — Agregar algo a una mesa que ya pidió (base local)
+
+En "Ya enviado" solo se veía "Editar productos", y en Caja "Agregar producto" quedaba debajo de la lista, fuera de la pantalla. Ahora hay un botón verde "Agregar productos" arriba en "Ya enviado", la pestaña "Carta" se llama "Agregar", y en Caja el botón está junto al título "Productos del pedido".
+
+| Prueba | Resultado |
+|---|---|
+| Mesas → Ver cuenta → "Agregar productos" → una gaseosa | comanda 2 en el mismo pedido; de $16,00 a $17,50 |
+| Caja → la mesa → "Agregar producto" → una cerveza | misma cuenta, de $17,50 a $21,50; el botón se ve sin bajar (pantalla de 700 px) |
+| Mesero desde el celular | comanda 2 en el mismo pedido; de $28,00 a $29,50 |
+| Consola del navegador | sin errores |
+| Cuentas separadas en pantalla de 700 px | "Imprimir nota de Ana" queda en la barra de abajo, siempre visible (antes quedaba tapado); "Ver cuenta", "Nota de toda la mesa" y "Ver detalle" pasan arriba |
+| Cobro normal sin dividir | igual que antes |
+
+**Subido a Raíces el 2026-12-19 (14:01)**, sin migraciones. `/api/health`, `/login` y la carta responden 200 y los pedidos abiertos siguen intactos.
+
+---
+
+## 2026-12-19 — "Agregar producto" en Caja a pantalla completa y comandas con precio (base local)
+
+La hoja de "Agregar producto" salía más alta que la ventana (hasta 1.882 px en una de 700): el título, el buscador y el botón de cerrar quedaban fuera. La prueba del 14:01 no lo vio porque escribía en un campo que estaba fuera de la pantalla; desde entonces se mide la posición de cada botón. Causa: `data-[side=bottom]:h-auto` de `sheet.tsx` le ganaba al alto que pedía cada pantalla. Ahora abre la misma carta completa de Mesas.
+
+| Prueba | Resultado |
+|---|---|
+| 1366×650, 1024×600, 1280×720, 1920×950 y 800×600 | buscador, Salir y los dos botones dentro de la pantalla y tocables |
+| "Agregar y enviar a cocina" | de $17,50 a $22,00 y una comanda nueva |
+| "Solo agregar · ya lo entregué" | a $22,50 y ninguna comanda |
+| Comanda larga en el celular del mesero (390×740) | "Enviar a cocina" siempre visible |
+| Papeles Cocina y Copia caja | precio de cada plato y total |
+
+**Subido a Raíces el 2026-12-19:** la pantalla completa a las 14:24 y los precios a las 14:33. El primer intento de los precios no compiló en el servidor (faltaba un archivo de prueba en el paquete) y la versión anterior siguió funcionando.
+
+---
+
+## 2026-12-19 — Cambiar, quitar y agregar sin cocina (base local)
+
+Lleva una migración que solo agrega funciones: `20261219150000_cambiar_y_quitar_platos.sql` (`change_order_item` y `add_ticket_delivered`). Prueba SQL: `supabase/tests/cambiar_y_quitar_platos.sql` (30 casos, con ROLLBACK, inventario incluido).
+
+| Prueba | Resultado |
+|---|---|
+| Mesero, celular: Medio cuy → "Cambiar" → mixto | un solo paso; de $10,00 a $15,00; salen los 2 papeles con "YA NO PREPARAR: 1 x Medio cuy" y el plato nuevo |
+| Caja: 2 Medio cuy → "−" → quitar 1 | queda 1; en la cuenta se ve tachado solo el que salió; 2 papeles de aviso |
+| Caja: "Cambiar" | misma carta completa; muestra cuánto sube o baja la cuenta |
+| "Solo corregir la cuenta" | cambia la cuenta y no imprime |
+| Quitar el único plato de la mesa | no deja y explica que se use "Cambiar" o se cancele el pedido |
+| Plato con descuento o ya pagado por alguien | bloqueado, con el motivo |
+| Mesas → "Solo agregar · ya lo entregué" | suma a la mesa, no va a cocina ni imprime; sirve también en una mesa libre |
+| Cuenta abierta en Caja mientras el mesero agrega o cambia | se actualiza sola en menos de 2 s; si ya se estaba cobrando, avisa y vuelve a la cuenta (antes seguía con el total viejo) |
+| Cobro en efectivo después de agregar y cambiar | $17,00 cobrados, cuenta cerrada, un solo pago |
+| Consola del navegador | sin errores |
+
+**Subido a Raíces el 2026-12-19 (14:47)** con respaldo previo y migración. `/api/health`, `/login` y la carta responden 200; pedidos y pagos intactos (12 y 4 antes y después).

@@ -4,6 +4,7 @@ import Image from "next/image";
 import { ChefHat, CircleCheck, Clock, PackageCheck, UtensilsCrossed } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
+import { QuantityStepper } from "@/components/shared/quantity-stepper";
 import { toneSoft, type PosTone } from "@/components/shared/pos-tone";
 import { cn, formatPrice } from "@/lib/utils";
 import { ORDER_STATUS, SPLIT_MODE } from "@/config/constants";
@@ -27,15 +28,19 @@ const ORDER_BADGE: Partial<Record<OrderStatus, { label: string; tone: PosTone; i
  * toda la fila como blanco táctil (44 px o más): un cuadrito de 20 px sería
  * casi imposible de acertar con prisa en una tablet.
  *
+ * Si quedan varias unidades ("3 cervezas"), tocar la fila marca una y el
+ * contador sube las demás: cada persona paga las suyas.
+ *
  * Solo pinta: la selección y lo que queda por pagar los calcula la hoja.
  * Una línea con promoción (M13) muestra su etiqueta, el precio de lista
  * tachado y el subtotal neto (el que suma la cuenta).
  */
 export function ChargeTicket({
   bill,
-  remainingByItem,
-  selectedItems,
-  onToggleItem,
+  remainingByItem = {},
+  selectedUnits = {},
+  onSelectUnits,
+  itemPayers = {},
   selectable: selectableProp,
   lineActions,
 }: {
@@ -44,9 +49,12 @@ export function ChargeTicket({
   lineActions?: (item: BillItem, order: BillOrder) => React.ReactNode;
   /** Forzar si las filas se pueden marcar (por defecto: modo "por ítems"). */
   selectable?: boolean;
-  remainingByItem: Record<string, number>;
-  selectedItems: Record<string, boolean>;
-  onToggleItem: (itemId: string, checked: boolean) => void;
+  remainingByItem?: Record<string, number>;
+  /** order_item_id -> unidades que paga esta persona. */
+  selectedUnits?: Record<string, number>;
+  onSelectUnits?: (itemId: string, units: number) => void;
+  /** order_item_id -> quién ya pagó esa línea. */
+  itemPayers?: Record<string, string[]>;
 }) {
   const orders = bill.orders.filter((o) => o.billable);
   const selectable = selectableProp ?? (bill.status === "OPEN" && bill.split_mode === SPLIT_MODE.ITEMS);
@@ -79,6 +87,8 @@ export function ChargeTicket({
                 const cancelled = item.cancelled === true;
                 const paid = !cancelled && remaining <= 0;
                 const showCheckbox = selectable && !paid && !cancelled;
+                const units = showCheckbox ? Math.min(selectedUnits[item.id] ?? 0, remaining) : 0;
+                const paidBy = selectable ? (itemPayers[item.id] ?? []).join(", ") : "";
                 const actions = !selectable && !cancelled && lineActions ? lineActions(item, order) : null;
                 const promo = linePromoView(item as BillItem & PromoLineFields);
                 const showPromo = promo.hasPromo && !cancelled;
@@ -124,31 +134,47 @@ export function ChargeTicket({
                     {cancelled && <span className="text-caption font-semibold text-money-out-soft-foreground">Cancelado</span>}
                     {paid && (
                       <span className="inline-flex items-center gap-1 text-caption font-semibold text-money-in-soft-foreground">
-                        <CircleCheck className="size-3.5" aria-hidden /> Pagado
+                        <CircleCheck className="size-3.5" aria-hidden /> {paidBy ? `Pagó ${paidBy}` : "Pagado"}
                       </span>
                     )}
                   </span>
                 );
                 return (
                   <li key={item.id}>
-                    {showCheckbox ? (
+                    {showCheckbox && (
                       <label
                         htmlFor={`bill-item-${item.id}`}
                         className={cn(
                           "-mx-2 flex min-h-14 cursor-pointer items-center gap-3 rounded-control px-2 py-2 transition-colors duration-150 active:bg-secondary",
-                          selectedItems[item.id] && "bg-money-in-soft ring-2 ring-money-in-border"
+                          units > 0 && "bg-money-in-soft ring-2 ring-money-in-border"
                         )}
                       >
                         <Checkbox
                           id={`bill-item-${item.id}`}
                           className="size-5 shrink-0"
-                          checked={!!selectedItems[item.id]}
-                          onCheckedChange={(checked) => onToggleItem(item.id, checked === true)}
+                          checked={units > 0}
+                          onCheckedChange={(checked) => onSelectUnits?.(item.id, checked === true ? 1 : 0)}
                         />
                         {line}
                         {trailing}
                       </label>
-                    ) : (
+                    )}
+                    {units > 0 && remaining > 1 && (
+                      <div className="flex items-center justify-between gap-3 py-2 pl-8">
+                        <span className="text-body-sm text-muted-foreground">
+                          Paga <span className="font-semibold tabular-nums text-foreground">{units}</span> de {remaining}
+                        </span>
+                        <QuantityStepper
+                          compact
+                          min={0}
+                          max={remaining}
+                          label={`${item.product_name} de esta persona`}
+                          value={units}
+                          onChange={(n) => onSelectUnits?.(item.id, n)}
+                        />
+                      </div>
+                    )}
+                    {!showCheckbox && (
                       <div className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-2 py-2">
                         {line}
                         {actions}

@@ -28,9 +28,13 @@ export function tableLabel(t: Pick<PanelTable, "name" | "number">) {
   return t.name ?? `Mesa ${t.number}`;
 }
 
-/** A table is occupied with an open session, even before its first ticket. */
-export function isOccupied(t: PanelTable, justOpened: Record<string, string>) {
-  return t.status !== "AVAILABLE" || !!t.sessionId || t.id in justOpened;
+/**
+ * Ocupada = tiene consumo o alguien está llamando (`status`, lo calcula la
+ * base), o se acaba de abrir en esta pantalla. Una sesión sin pedidos no
+ * cuenta: la crea cualquiera que escanea el QR solo para ver la carta.
+ */
+export function isOccupied(t: Pick<PanelTable, "id" | "status">, justOpened: Record<string, string>) {
+  return t.status !== "AVAILABLE" || t.id in justOpened;
 }
 
 /**

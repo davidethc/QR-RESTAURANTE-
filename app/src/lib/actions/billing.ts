@@ -4,9 +4,6 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { callUntypedRpc } from "@/lib/supabase/untyped-rpc";
 import { getTableSession } from "@/lib/session";
-import { getPublicMenu } from "@/lib/queries/menu";
-import { getMyRestaurant, getTopProducts } from "@/lib/queries/staff";
-import { canHandleMoney } from "@/lib/permissions";
 import { dbFailure } from "@/lib/db-errors";
 import {
   addItemsToBillSchema,
@@ -34,12 +31,11 @@ import {
   type VoidPaymentInput,
 } from "@/lib/validations/billing";
 import type { ActionResult } from "@/types/actions";
-import type { PublicCategory } from "@/types/menu";
-import type { TopProduct } from "@/types/staff";
 import type {
   Bill,
   OpenBillSummary,
   BillPaymentContext,
+  PaymentNote,
   RecordPaymentResult,
   RecordPaymentsResult,
   SessionBill,
@@ -148,7 +144,7 @@ export async function recordPayment(input: RecordPaymentInput): Promise<ActionRe
   if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) };
   const v = parsed.data;
   const isCash = v.method === "CASH";
-  return run<RecordPaymentResult>(
+  const result = await run<RecordPaymentResult>(
     "record_payment",
     {
       p_bill_id: v.billId,
@@ -165,6 +161,22 @@ export async function recordPayment(input: RecordPaymentInput): Promise<ActionRe
     },
     { revalidate: true }
   );
+  if (!result.ok || (await savePayer([result.data.payment_id], v.payer))) return result;
+  return { ok: true, data: { ...result.data, payer_failed: true } };
+}
+
+/**
+ * Pone el nombre de la persona en su pago. El cobro ya está hecho: si esto
+ * falla no se devuelve error (nadie debe cobrar otra vez), solo se avisa.
+ */
+async function savePayer(paymentIds: string[], payer: { name: string; taxId?: string } | undefined): Promise<boolean> {
+  if (!payer || (!payer.name && !payer.taxId)) return true;
+  const saved = await run<null>(
+    "set_payment_payer",
+    { p_payment_ids: paymentIds, p_name: payer.name, p_tax_id: payer.taxId || null },
+    { revalidate: false }
+  );
+  return saved.ok;
 }
 
 export async function voidPayment(input: VoidPaymentInput): Promise<ActionResult<Bill>> {
@@ -186,7 +198,7 @@ export async function recordPayments(input: RecordPaymentsInput): Promise<Action
   const parsed = recordPaymentsSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) };
   const v = parsed.data;
-  return run<RecordPaymentsResult>(
+  const result = await run<RecordPaymentsResult>(
     "record_payments",
     {
       p_bill_id: v.billId,
@@ -203,6 +215,8 @@ export async function recordPayments(input: RecordPaymentsInput): Promise<Action
     },
     { revalidate: true }
   );
+  if (!result.ok || (await savePayer(result.data.payments.map((p) => p.payment_id), v.payer))) return result;
+  return { ok: true, data: { ...result.data, payer_failed: true } };
 }
 
 /** Anula un pago; el reembolso puede hacerse con otro método (queda en el registro de seguridad). */
@@ -242,7 +256,10 @@ export async function getBillPaymentContext(billId: string): Promise<ActionResul
       .eq("id", parsed.data.billId)
       .maybeSingle();
     const [pays, orders] = await Promise.all([
-      supabase.from("payments").select("id, number").eq("bill_id", parsed.data.billId),
+      supabase
+        .from("payments")
+        .select("id, number, status, payer_name, payer_tax_id, payment_items(order_item_id)")
+        .eq("bill_id", parsed.data.billId),
       bill
         ? supabase
             .from("orders")
@@ -252,7 +269,14 @@ export async function getBillPaymentContext(billId: string): Promise<ActionResul
         : Promise.resolve({ data: [] as never[] }),
     ]);
     const numbers: Record<string, number> = {};
-    for (const p of pays.data ?? []) if (p.number !== null) numbers[p.id] = p.number;
+    const payers: BillPaymentContext["payers"] = {};
+    const itemPayers: Record<string, string[]> = {};
+    for (const p of pays.data ?? []) {
+      if (p.number !== null) numbers[p.id] = p.number;
+      if (p.payer_name || p.payer_tax_id) payers[p.id] = { name: p.payer_name, tax_id: p.payer_tax_id };
+      if (!p.payer_name || p.status !== "COMPLETED") continue;
+      for (const i of p.payment_items) (itemPayers[i.order_item_id] ??= []).push(p.payer_name);
+    }
     const list = orders.data ?? [];
     const isCancelled = (o: { status: string; cancelled: boolean }) => o.cancelled || o.status === "CANCELLED";
     const pref = list.find((o) => !isCancelled(o) && o.preferred_payment_method);
@@ -262,6 +286,8 @@ export async function getBillPaymentContext(billId: string): Promise<ActionResul
       ok: true,
       data: {
         paymentNumbers: numbers,
+        payers,
+        itemPayers,
         preferredMethod: key && map[key] ? map[key] : null,
         paysWithAmount: pref?.pays_with_amount === null || pref === undefined ? null : Number(pref.pays_with_amount),
         allOrdersCancelled: list.length > 0 && list.every(isCancelled),
@@ -270,6 +296,30 @@ export async function getBillPaymentContext(billId: string): Promise<ActionResul
   } catch {
     return { ok: false, error: "No se pudo leer el detalle del pago." };
   }
+}
+
+/**
+ * Lo que la nota de una persona necesita y bill_json no trae: a nombre de
+ * quién va cada pago y qué platos cubrió. Solo lectura, bajo RLS.
+ */
+export async function getPaymentNotes(billId: string): Promise<ActionResult<PaymentNote[]>> {
+  const parsed = billIdSchema.safeParse({ billId });
+  if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) };
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("payments")
+    .select("id, number, payer_name, payer_tax_id, payment_items(order_item_id, quantity)")
+    .eq("bill_id", parsed.data.billId);
+  if (error) return dbFailure(error, "getPaymentNotes");
+  return {
+    ok: true,
+    data: data.map((p) => ({
+      paymentId: p.id,
+      number: p.number,
+      payer: p.payer_name || p.payer_tax_id ? { name: p.payer_name, tax_id: p.payer_tax_id } : null,
+      items: p.payment_items.map((i) => ({ orderItemId: i.order_item_id, quantity: i.quantity })),
+    })),
+  };
 }
 
 export async function closeBill(billId: string): Promise<ActionResult<Bill>> {
@@ -320,8 +370,12 @@ export async function addItemsToBill(
       p_bill_id: v.billId,
       p_items: v.items.map((item) => ({
         product_id: item.productId,
+        ...(item.variantId ? { variant_id: item.variantId } : {}),
         quantity: item.quantity,
         notes: item.notes ?? null,
+        ...(item.modifiers
+          ? { modifiers: item.modifiers.map((m) => ({ option_id: m.optionId, ...(m.qty ? { qty: m.qty } : {}) })) }
+          : {}),
       })),
       p_idempotency_key: v.idempotencyKey,
       p_send_to_kitchen: v.sendToKitchen,
@@ -330,23 +384,6 @@ export async function addItemsToBill(
   );
   if (result.ok && v.sendToKitchen) revalidatePath("/kitchen");
   return result;
-}
-
-/** Carta y más pedidos para el selector de la hoja de cobro. */
-export async function getChargeMenu(): Promise<
-  ActionResult<{ categories: PublicCategory[]; topProducts: TopProduct[] }>
-> {
-  try {
-    const session = await getMyRestaurant();
-    if (!canHandleMoney(session.role)) return { ok: false, error: "No autorizado para cobrar." };
-    const [menu, topProducts] = await Promise.all([
-      getPublicMenu(session.restaurant.slug),
-      getTopProducts(session.restaurant.id),
-    ]);
-    return { ok: true, data: { categories: menu.categories, topProducts } };
-  } catch {
-    return { ok: false, error: "No se pudo cargar la carta. Intenta de nuevo." };
-  }
 }
 
 /** Vista del cliente: estado de su cuenta con el token de su sesión (cookie). */

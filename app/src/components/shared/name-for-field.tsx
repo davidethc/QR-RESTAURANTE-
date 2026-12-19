@@ -1,36 +1,22 @@
 "use client";
 
-import { UserRound } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { MessageSquareWarning, UserRound } from "lucide-react";
+import { InlineField } from "@/components/shared/inline-field";
 
-/** "A nombre de" de una mesa: sale en la comanda, en Mesas y en Caja. */
-export function NameForField({
-  value,
-  onChange,
-  className,
-}: {
+interface FieldProps {
   value: string;
   onChange: (value: string) => void;
   className?: string;
-}) {
+}
+
+/** "A nombre de" de una mesa: sale en la comanda, en Mesas y en Caja. */
+export function NameForField(props: FieldProps) {
+  return <InlineField icon={UserRound} label="A nombre de" maxLength={40} autoCapitalize="words" {...props} />;
+}
+
+/** Nota de toda la comanda: sale arriba, en cocina y en los dos papeles. */
+export function ComandaNoteField(props: FieldProps) {
   return (
-    <label
-      className={cn(
-        "flex min-h-12 items-center gap-2 rounded-control border border-border bg-background px-3 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30",
-        className
-      )}
-    >
-      <UserRound className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-      <span className="shrink-0 text-body-sm font-semibold text-foreground">A nombre de</span>
-      <input
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        maxLength={40}
-        autoComplete="off"
-        autoCapitalize="words"
-        placeholder="Opcional"
-        className="min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-muted-foreground"
-      />
-    </label>
+    <InlineField icon={MessageSquareWarning} label="Nota general" maxLength={200} placeholder="Ej.: todo sin lechuga" {...props} />
   );
 }

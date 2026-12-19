@@ -1314,6 +1314,8 @@ export type Database = {
           invoice_id: string | null
           method: Database["public"]["Enums"]["payment_method"]
           number: number | null
+          payer_name: string | null
+          payer_tax_id: string | null
           received_at: string
           received_by: string | null
           reference: string | null
@@ -1338,6 +1340,8 @@ export type Database = {
           invoice_id?: string | null
           method: Database["public"]["Enums"]["payment_method"]
           number?: number | null
+          payer_name?: string | null
+          payer_tax_id?: string | null
           received_at?: string
           received_by?: string | null
           reference?: string | null
@@ -1362,6 +1366,8 @@ export type Database = {
           invoice_id?: string | null
           method?: Database["public"]["Enums"]["payment_method"]
           number?: number | null
+          payer_name?: string | null
+          payer_tax_id?: string | null
           received_at?: string
           received_by?: string | null
           reference?: string | null
@@ -2189,6 +2195,7 @@ export type Database = {
           id: string
           is_new: boolean
           kitchen_status: string
+          notes: string | null
           number: number
           order_id: string
           restaurant_id: string
@@ -2201,6 +2208,7 @@ export type Database = {
           id?: string
           is_new?: boolean
           kitchen_status?: string
+          notes?: string | null
           number: number
           order_id: string
           restaurant_id: string
@@ -2213,6 +2221,7 @@ export type Database = {
           id?: string
           is_new?: boolean
           kitchen_status?: string
+          notes?: string | null
           number?: number
           order_id?: string
           restaurant_id?: string
@@ -2465,6 +2474,7 @@ export type Database = {
       add_ticket: {
         Args: {
           p_items: Json
+          p_notes?: string
           p_order_id: string
           p_request_id?: string
           p_table_id?: string
@@ -3417,6 +3427,10 @@ export type Database = {
           p_parts?: number
         }
         Returns: Json
+      }
+      set_payment_payer: {
+        Args: { p_name: string; p_payment_ids: string[]; p_tax_id?: string }
+        Returns: undefined
       }
       set_digital_menu_whatsapp: {
         Args: {

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Info, Percent, Printer, Receipt } from "lucide-react";
+import { Info, Percent, Printer, Receipt, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatPrice } from "@/lib/utils";
 import { BillTotals } from "./bill-totals";
@@ -29,6 +29,7 @@ export function StepAccount({
   onRemoveDiscount,
   onCloseBill,
   onNext,
+  onSeparate,
 }: {
   bill: Bill;
   context: BillPaymentContext | null;
@@ -40,6 +41,8 @@ export function StepAccount({
   onRemoveDiscount: (discountId: string) => void;
   onCloseBill: () => void;
   onNext: () => void;
+  /** Cada persona paga lo suyo: directo a marcar platos. */
+  onSeparate: () => void;
 }) {
   const open = bill.status === "OPEN";
   const editable = bill.status === "OPEN" || bill.status === "PAID";
@@ -56,18 +59,18 @@ export function StepAccount({
         {bill.status === "PAID" && !bill.can_close && <KitchenNotice />}
 
         <section aria-labelledby="account-products" className="flex flex-col gap-2">
-          <h3 id="account-products" className="text-body font-semibold text-foreground">
-            Productos del pedido
-          </h3>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 id="account-products" className="text-body font-semibold text-foreground">
+              Productos del pedido
+            </h3>
+            {editable && <ChargeProductPicker bill={bill} onAdded={onBillChange} />}
+          </div>
           <ChargeTicket
             bill={bill}
-            remainingByItem={{}}
-            selectedItems={{}}
-            onToggleItem={() => {}}
             selectable={false}
             lineActions={
               canManage && open && !blockedReason
-                ? (item, order) => <LineControls bill={bill} order={order} item={item} onBillChange={onBillChange} />
+                ? (item) => <LineControls bill={bill} item={item} onBillChange={onBillChange} />
                 : undefined
             }
           />
@@ -82,8 +85,10 @@ export function StepAccount({
         {canManage && editable && <CustomerPicker bill={bill} onBillChange={onBillChange} />}
 
         <div className="flex flex-wrap gap-2">
-          {editable && (
-            <ChargeProductPicker billId={bill.id} onAdded={onBillChange} />
+          {open && !blockedReason && bill.balance > 0 && (
+            <Button type="button" variant="outline" className="h-12 px-4 text-body-sm font-semibold" onClick={onSeparate}>
+              <Users aria-hidden /> Cuentas separadas
+            </Button>
           )}
           {canManage && open && (
             <DiscountDialog
