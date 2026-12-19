@@ -2700,3 +2700,18 @@ Lleva una migración compatible con la app anterior: `20261219130000_nota_de_com
 | Nota de venta con logo lento (1,5 s) | espera al logo antes de imprimir |
 
 **Pendiente en la impresora real:** ver cómo sale el logo.
+
+**Subido a Raíces el 2026-12-19 (13:50)** con respaldo previo, migración, logo y app. `/api/health`, `/login` y la carta responden 200; los pedidos abiertos en ese momento quedaron intactos (4 antes y 4 después).
+
+---
+
+## 2026-12-19 — Agregar algo a una mesa que ya pidió (base local)
+
+En "Ya enviado" solo se veía "Editar productos", y en Caja "Agregar producto" quedaba debajo de la lista, fuera de la pantalla. Ahora hay un botón verde "Agregar productos" arriba en "Ya enviado", la pestaña "Carta" se llama "Agregar", y en Caja el botón está junto al título "Productos del pedido".
+
+| Prueba | Resultado |
+|---|---|
+| Mesas → Ver cuenta → "Agregar productos" → una gaseosa | comanda 2 en el mismo pedido; de $16,00 a $17,50 |
+| Caja → la mesa → "Agregar producto" → una cerveza | misma cuenta, de $17,50 a $21,50; el botón se ve sin bajar (pantalla de 700 px) |
+| Mesero desde el celular | comanda 2 en el mismo pedido; de $28,00 a $29,50 |
+| Consola del navegador | sin errores |
