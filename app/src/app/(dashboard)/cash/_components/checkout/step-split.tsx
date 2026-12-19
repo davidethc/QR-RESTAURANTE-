@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { ListChecks, Minus, Plus, Users, Wallet } from "lucide-react";
 import { PayerFields, type PayerDraft } from "@/components/shared/payer-fields";
 import { ChoiceCards } from "@/components/shared/choice-card";
@@ -15,8 +16,10 @@ import { StepFooter } from "./step-footer";
 /**
  * Paso 2 · ¿Cómo pagan? Tres maneras con un dibujo y una línea que dice qué
  * pasa. En "Cuentas separadas" se escribe el nombre de la persona, se tocan
- * sus platos (o cuántos de cada uno) y se le cobra; después sigue la otra. Elegir aplica la división en la base al momento (set_bill_split),
- * así lo que se ve aquí es lo mismo que cobrará el siguiente paso.
+ * sus platos (o cuántos de cada uno) y se le cobra; después sigue la otra.
+ * Ya elegidas, las tres tarjetas se encogen a una línea: lo que importa en
+ * pantalla son los platos. Elegir aplica la división en la base al momento
+ * (set_bill_split), así lo que se ve aquí es lo que cobrará el siguiente paso.
  */
 export function StepSplit({
   bill,
@@ -56,43 +59,63 @@ export function StepSplit({
   const nothingPicked = mode === SPLIT_MODE.ITEMS && suggestedAmount <= 0;
   const nothingLeft = mode === SPLIT_MODE.ITEMS && Object.values(remainingByItem).every((n) => n <= 0);
   const who = payer.name.trim();
+  const [changing, setChanging] = useState(false);
 
   return (
     <>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 md:px-6">
-        <h3 className="mb-3 text-lead font-semibold text-foreground">¿Cómo van a pagar?</h3>
-        <ChoiceCards<SplitMode>
-          label="Cómo van a pagar"
-          size="md"
-          value={mode}
-          onChange={(v) => onChangeSplit(v)}
-          options={[
-            {
-              value: SPLIT_MODE.NONE,
-              title: "Todo junto",
-              description: "Una persona paga la cuenta completa.",
-              icon: Wallet,
-              tone: "money-in",
-              meta: formatPrice(bill.balance),
-            },
-            {
-              value: SPLIT_MODE.ITEMS,
-              title: "Cuentas separadas",
-              description: "Cada persona paga sus platos, con su nombre y su nota.",
-              icon: ListChecks,
-              tone: "attention",
-            },
-            {
-              value: SPLIT_MODE.EQUAL,
-              title: "Partes iguales",
-              description: "Divides entre varias personas y cobras de a una.",
-              icon: Users,
-              tone: "info",
-            },
-          ]}
-        />
+        {mode === SPLIT_MODE.ITEMS && !changing ? (
+          <div className="flex items-center gap-3">
+            <ListChecks aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+            <h3 className="min-w-0 flex-1 text-lead font-semibold text-foreground">Cuentas separadas</h3>
+            <button
+              type="button"
+              onClick={() => setChanging(true)}
+              className={cn(posPressable, "min-h-11 rounded-button px-3 text-body-sm font-semibold text-muted-foreground underline underline-offset-4 hover:text-foreground")}
+            >
+              Cambiar forma de pago
+            </button>
+          </div>
+        ) : (
+          <>
+            <h3 className="mb-3 text-lead font-semibold text-foreground">¿Cómo van a pagar?</h3>
+            <ChoiceCards<SplitMode>
+              label="Cómo van a pagar"
+              size="md"
+              value={mode}
+              onChange={(v) => {
+                setChanging(false);
+                onChangeSplit(v);
+              }}
+              options={[
+                {
+                  value: SPLIT_MODE.NONE,
+                  title: "Todo junto",
+                  description: "Una persona paga la cuenta completa.",
+                  icon: Wallet,
+                  tone: "money-in",
+                  meta: formatPrice(bill.balance),
+                },
+                {
+                  value: SPLIT_MODE.ITEMS,
+                  title: "Cuentas separadas",
+                  description: "Cada persona paga sus platos, con su nombre y su nota.",
+                  icon: ListChecks,
+                  tone: "attention",
+                },
+                {
+                  value: SPLIT_MODE.EQUAL,
+                  title: "Partes iguales",
+                  description: "Divides entre varias personas y cobras de a una.",
+                  icon: Users,
+                  tone: "info",
+                },
+              ]}
+            />
+          </>
+        )}
 
-        <div aria-busy={pending} className={cn("mt-5 transition-opacity duration-150", pending && "opacity-60")}>
+        <div aria-busy={pending} className={cn("transition-opacity duration-150", mode === SPLIT_MODE.ITEMS && !changing ? "mt-3" : "mt-5", pending && "opacity-60")}>
           {mode === SPLIT_MODE.EQUAL && (
             <section aria-labelledby="split-parts" className="flex flex-col gap-4 rounded-card border border-border bg-card p-4">
               <div className="flex items-center justify-between gap-3">
