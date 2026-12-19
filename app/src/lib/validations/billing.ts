@@ -4,6 +4,7 @@ import {
   PAYMENT_METHOD,
   SPLIT_MODE,
 } from "@/config/constants";
+import { MAX_LINE_MODIFIERS, orderModifierSchema } from "@/lib/validations/orders";
 
 /**
  * Validaciones de cobro. La base vuelve a validar todo (RPCs de M10); esto
@@ -165,6 +166,8 @@ export const addItemsToBillSchema = z.object({
           .max(200, "La nota del producto admite hasta 200 caracteres.")
           .optional()
           .transform((v) => (v ? v : undefined)),
+        variantId: uuid("Variante inválida").optional(),
+        modifiers: z.array(orderModifierSchema).max(MAX_LINE_MODIFIERS).optional(),
       })
     )
     .min(1, "Agrega al menos un producto.")

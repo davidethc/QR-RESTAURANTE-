@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Bike, ChefHat, Coffee, Loader2, Pencil, Search, ShoppingBag, Tag, Trash2, UtensilsCrossed, Wallet, X } from "lucide-react";
+import { ArrowLeft, Bike, ChefHat, Coffee, Loader2, Pencil, Plus, ReceiptText, Search, ShoppingBag, Tag, Trash2, UtensilsCrossed, Wallet, X } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -24,6 +24,7 @@ import { useMediaQuery } from "@/hooks/use-media-query";
 import { getOrderBuilderData, getTableOrderTarget, type OrderBuilderData } from "@/lib/actions/order-builder";
 import { createCounterOrder } from "@/lib/actions/counter-order";
 import { addTicket } from "@/lib/actions/orders";
+import { addItemsToBill } from "@/lib/actions/billing";
 import { getCategoryIcon } from "@/lib/category-icons";
 import { EMPTY_FORM, SERVICE_TYPE_LABEL, buildCounterFields, parseShipping, validateCounterForm, type CounterFormValues, type FieldErrors } from "@/lib/counter-order";
 import { fromPrice, modifiersPrice } from "@/lib/order-lines";
@@ -33,12 +34,25 @@ import { useLiveActions } from "../../../_components/staff-live-provider";
 import { ProductSheet, type SheetProduct } from "../../../tables/[id]/order/_components/product-sheet";
 import { useActivePromotions, useCartPromoEstimate } from "../../../tables/[id]/order/_components/use-order-promos";
 import { productPromoBadge, promotionsForChannel, roundCents, type LineEstimate } from "@/lib/promotions";
+import type { Bill } from "@/types/billing";
 import type { PromotionChannel } from "@/types/promotions";
 import { PromoChip, PromoPrice } from "../checkout/promo-line";
 import type { PublicProduct, StaffCartItem } from "@/types/menu";
 import { OrderDetailsForm } from "./order-details-form";
 
 export type OrderKind = "dine_in" | "takeaway" | "table" | "delivery";
+
+/** Cuenta ya abierta a la que se le suman productos ("Agregar producto" al cobrar). */
+export interface BillTarget {
+  id: string;
+  /** "Mesa 6 · Lucía". */
+  label: string;
+  /** Canal de promociones; null = no se puede estimar, el servidor decide. */
+  channel: PromotionChannel | null;
+  /** El envío falló y pudo haber llegado: al salir hay que releer la cuenta. */
+  onUncertain: () => void;
+  onAdded: (bill: Bill) => void;
+}
 
 /** Counter service type each non-table kind is saved as. */
 const KIND_SERVICE_TYPE = {
@@ -52,6 +66,7 @@ const KIND_META = {
   takeaway: { label: "Para llevar", icon: ShoppingBag },
   table: { label: "Mesa", icon: UtensilsCrossed },
   delivery: { label: "Domicilio", icon: Bike },
+  bill: { label: "Agregar a la cuenta", icon: ReceiptText },
 } as const;
 
 /**
@@ -62,22 +77,30 @@ const KIND_META = {
  * Reusa lo de siempre: el carrito del mesero (useStaffCart), la ficha de
  * variantes y extras (ProductSheet), createCounterOrder para llevar y
  * domicilio (con "cobrar después" = payLater) y addTicket para mesas.
+ * Con `bill` suma a una cuenta que ya está abierta (add_items_to_bill).
  * Promociones (M13): estimado con las promos de hoy del canal del pedido
  * (pos.tables / pos.<tipo de servicio>); el total real lo calcula el servidor.
  */
 export function OrderBuilder({
-  kind,
-  canCharge,
+  kind: orderKind,
+  bill,
+  canCharge = false,
   onChangeKind,
   onClose,
   onChargeNow,
 }: {
-  kind: OrderKind;
-  canCharge: boolean;
-  onChangeKind: () => void;
   onClose: () => void;
-  onChargeNow: (tableSessionId: string, label: string) => void;
-}) {
+  canCharge?: boolean;
+} & (
+  | {
+      kind: OrderKind;
+      bill?: undefined;
+      onChangeKind: () => void;
+      onChargeNow: (tableSessionId: string, label: string) => void;
+    }
+  | { kind?: undefined; bill: BillTarget; onChangeKind?: undefined; onChargeNow?: undefined }
+)) {
+  const kind = orderKind ?? "bill";
   const router = useRouter();
   const { afterMutation } = useLiveActions();
   const cart = useStaffCart();
@@ -90,7 +113,7 @@ export function OrderBuilder({
   const [sheet, setSheet] = useState<{ product: SheetProduct; editing: StaffCartItem | null } | null>(null);
   const [form, setForm] = useState<CounterFormValues>(() => ({
     ...EMPTY_FORM,
-    serviceType: kind === "table" ? "takeaway" : KIND_SERVICE_TYPE[kind],
+    serviceType: kind === "table" || kind === "bill" ? "takeaway" : KIND_SERVICE_TYPE[kind],
   }));
   const [errors, setErrors] = useState<FieldErrors>({});
   const [tableId, setTableId] = useState<string | null>(null);
@@ -152,9 +175,12 @@ export function OrderBuilder({
   const own = kind === "delivery" && form.provider === "own";
   const ship = own ? parseShipping(form.shippingCost) : null;
   const shipAmount = ship === null || Number.isNaN(ship) ? 0 : ship;
-  const channel: PromotionChannel =
-    kind === "table" ? "pos.tables" : `pos.${form.serviceType || KIND_SERVICE_TYPE[kind]}`;
-  const promos = useMemo(() => promotionsForChannel(allPromos, channel), [allPromos, channel]);
+  const channel: PromotionChannel | null = bill
+    ? bill.channel
+    : kind === "table" || kind === "bill"
+      ? "pos.tables"
+      : `pos.${form.serviceType || KIND_SERVICE_TYPE[kind]}`;
+  const promos = useMemo(() => (channel ? promotionsForChannel(allPromos, channel) : []), [allPromos, channel]);
   const categoryOf = useMemo(
     () => new Map((data?.categories ?? []).flatMap((c) => c.products.map((p) => [p.id, c.id] as const))),
     [data]
@@ -191,7 +217,7 @@ export function OrderBuilder({
   }
 
   function validate(): boolean {
-    const e: FieldErrors = kind === "table" ? {} : validateCounterForm(form);
+    const e: FieldErrors = kind === "table" || kind === "bill" ? {} : validateCounterForm(form);
     if (kind === "table" && !tableId) e.table = "Elige la mesa";
     if (cart.items.length === 0) e.products = "Agrega al menos un producto";
     setErrors(e);
@@ -215,7 +241,7 @@ export function OrderBuilder({
       notify.success(payLater ? `${label} · en cocina, por cobrar` : `${label} · en cocina`);
       afterMutation();
       router.refresh();
-      if (!payLater) onChargeNow(r.data.table_session_id, label);
+      if (!payLater) onChargeNow?.(r.data.table_session_id, label);
       else onClose();
     });
   }
@@ -248,10 +274,36 @@ export function OrderBuilder({
     });
   }
 
+  // Misma clave con o sin cocina: si el primer intento sí llegó, el otro
+  // botón no lo duplica.
+  function addToBill(sendToKitchen: boolean) {
+    if (!bill || !validate()) return;
+    startSaving(async () => {
+      const r = await addItemsToBill({ billId: bill.id, items: lines, idempotencyKey: requestKey.get(), sendToKitchen });
+      if (!r.ok) {
+        bill.onUncertain();
+        notify.error(r.error);
+        return;
+      }
+      requestKey.renew();
+      notify.success(
+        r.data.replayed
+          ? "Esos productos ya estaban agregados"
+          : sendToKitchen
+            ? "Agregado a la cuenta y enviado a cocina"
+            : "Agregado a la cuenta"
+      );
+      bill.onAdded(r.data);
+      afterMutation();
+      onClose();
+    });
+  }
+
   const KindIcon = KIND_META[kind].icon;
   const ticket = (
     <TicketPane
       kind={kind}
+      billLabel={bill?.label}
       items={cart.items}
       total={total}
       estimates={estimates}
@@ -293,15 +345,16 @@ export function OrderBuilder({
       onChargeNow={() => saveCounter(false)}
       onChargeLater={() => saveCounter(true)}
       onSendTable={sendTable}
+      onAddToBill={addToBill}
     />
   );
 
   return (
     <div
       ref={rootRef}
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Nuevo pedido · ${KIND_META[kind].label}`}
+      // Con `bill` el diálogo es el de ChargeProductPicker.
+      {...(bill ? {} : { role: "dialog", "aria-modal": true })}
+      aria-label={bill ? `Agregar a la cuenta de ${bill.label}` : `Nuevo pedido · ${KIND_META[kind].label}`}
       tabIndex={-1}
       onKeyDown={(e) => {
         if (e.key === "Escape" && !sheet && !ticketOpen && !confirmExit) {
@@ -319,15 +372,25 @@ export function OrderBuilder({
         >
           <ArrowLeft className="size-5" aria-hidden /> <span className="max-sm:sr-only">Salir</span>
         </button>
-        <button
-          type="button"
-          onClick={onChangeKind}
-          className={cn(posPressable, "flex min-h-12 items-center gap-2 rounded-full border border-border bg-secondary px-4 text-body-sm font-semibold text-foreground")}
-          aria-label={`Tipo: ${KIND_META[kind].label}. Cambiar tipo`}
-        >
-          <KindIcon className="size-4" aria-hidden /> {KIND_META[kind].label}
-          <span className="text-muted-foreground">· cambiar</span>
-        </button>
+        {bill ? (
+          <p className="flex min-h-12 min-w-0 items-center gap-2 rounded-full border border-money-in-border bg-money-in-soft px-4 text-body-sm font-semibold text-money-in-soft-foreground">
+            <KindIcon className="size-4 shrink-0" aria-hidden />
+            <span className="truncate">
+              <span className="max-md:sr-only">Agregar a </span>
+              {bill.label}
+            </span>
+          </p>
+        ) : (
+          <button
+            type="button"
+            onClick={onChangeKind}
+            className={cn(posPressable, "flex min-h-12 items-center gap-2 rounded-full border border-border bg-secondary px-4 text-body-sm font-semibold text-foreground")}
+            aria-label={`Tipo: ${KIND_META[kind].label}. Cambiar tipo`}
+          >
+            <KindIcon className="size-4" aria-hidden /> {KIND_META[kind].label}
+            <span className="text-muted-foreground">· cambiar</span>
+          </button>
+        )}
         <div className="relative ml-auto w-full max-w-sm">
           <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -510,6 +573,7 @@ export function OrderBuilder({
 
 function TicketPane({
   kind,
+  billLabel,
   items,
   total,
   estimates,
@@ -534,8 +598,10 @@ function TicketPane({
   onChargeNow,
   onChargeLater,
   onSendTable,
+  onAddToBill,
 }: {
-  kind: OrderKind;
+  kind: OrderKind | "bill";
+  billLabel?: string;
   items: StaffCartItem[];
   total: number;
   /** Display estimate per cart line (M13); empty without promotions. */
@@ -561,6 +627,7 @@ function TicketPane({
   onChargeNow: () => void;
   onChargeLater: () => void;
   onSendTable: () => void;
+  onAddToBill: (sendToKitchen: boolean) => void;
 }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -604,11 +671,11 @@ function TicketPane({
             <NameForField value={tableName} onChange={onTableName} className="mt-3" />
             <ComandaNoteField value={note} onChange={onNote} className="mt-2" />
           </section>
-        ) : (
+        ) : kind === "bill" ? null : (
           <OrderDetailsForm kind={kind === "delivery" ? "delivery" : "takeaway"} form={form} errors={errors} onChange={onForm} />
         )}
 
-        <h3 className="mb-2 text-body font-semibold text-foreground">Pedido</h3>
+        <h3 className="mb-2 text-body font-semibold text-foreground">{kind === "bill" ? `Se suma a ${billLabel}` : "Pedido"}</h3>
         {items.length === 0 ? (
           <p className="rounded-card border border-dashed border-border px-4 py-8 text-center text-body-sm text-muted-foreground">
             Toca un producto para agregarlo.
@@ -685,7 +752,9 @@ function TicketPane({
           </p>
         )}
         <p className="flex items-baseline justify-between">
-          <span className="text-body font-semibold text-foreground">{promoOff > 0 ? "Total estimado" : "Total"}</span>
+          <span className="text-body font-semibold text-foreground">
+            {kind === "bill" ? "Se suma a la cuenta" : promoOff > 0 ? "Total estimado" : "Total"}
+          </span>
           <span className="font-display text-title font-semibold tabular-nums text-foreground">{formatPrice(total)}</span>
         </p>
         {kind === "table" ? (
@@ -698,6 +767,29 @@ function TicketPane({
             {saving ? <Loader2 className="size-5 animate-spin" aria-hidden /> : <ChefHat className="size-5" aria-hidden />}
             Enviar a cocina
           </button>
+        ) : kind === "bill" ? (
+          <>
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => onAddToBill(true)}
+              className={cn(posPressable, "flex min-h-14 items-center justify-center gap-2 rounded-button text-lead font-semibold shadow-md", toneSolid.neutral)}
+            >
+              {saving ? <Loader2 className="size-5 animate-spin" aria-hidden /> : <ChefHat className="size-5" aria-hidden />}
+              Agregar y enviar a cocina
+            </button>
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => onAddToBill(false)}
+              className={cn(
+                posPressable,
+                "flex min-h-12 items-center justify-center gap-2 rounded-button border-2 border-border bg-card text-body font-semibold text-foreground hover:bg-muted"
+              )}
+            >
+              <Plus className="size-5" aria-hidden /> Solo agregar · ya lo entregué
+            </button>
+          </>
         ) : (
           <>
             {canCharge && (

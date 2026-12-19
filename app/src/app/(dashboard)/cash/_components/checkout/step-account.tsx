@@ -63,7 +63,7 @@ export function StepAccount({
             <h3 id="account-products" className="text-body font-semibold text-foreground">
               Productos del pedido
             </h3>
-            {editable && <ChargeProductPicker billId={bill.id} onAdded={onBillChange} />}
+            {editable && <ChargeProductPicker bill={bill} onAdded={onBillChange} />}
           </div>
           <ChargeTicket
             bill={bill}

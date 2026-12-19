@@ -4,9 +4,6 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { callUntypedRpc } from "@/lib/supabase/untyped-rpc";
 import { getTableSession } from "@/lib/session";
-import { getPublicMenu } from "@/lib/queries/menu";
-import { getMyRestaurant, getTopProducts } from "@/lib/queries/staff";
-import { canHandleMoney } from "@/lib/permissions";
 import { dbFailure } from "@/lib/db-errors";
 import {
   addItemsToBillSchema,
@@ -34,8 +31,6 @@ import {
   type VoidPaymentInput,
 } from "@/lib/validations/billing";
 import type { ActionResult } from "@/types/actions";
-import type { PublicCategory } from "@/types/menu";
-import type { TopProduct } from "@/types/staff";
 import type {
   Bill,
   OpenBillSummary,
@@ -375,8 +370,12 @@ export async function addItemsToBill(
       p_bill_id: v.billId,
       p_items: v.items.map((item) => ({
         product_id: item.productId,
+        ...(item.variantId ? { variant_id: item.variantId } : {}),
         quantity: item.quantity,
         notes: item.notes ?? null,
+        ...(item.modifiers
+          ? { modifiers: item.modifiers.map((m) => ({ option_id: m.optionId, ...(m.qty ? { qty: m.qty } : {}) })) }
+          : {}),
       })),
       p_idempotency_key: v.idempotencyKey,
       p_send_to_kitchen: v.sendToKitchen,
@@ -385,23 +384,6 @@ export async function addItemsToBill(
   );
   if (result.ok && v.sendToKitchen) revalidatePath("/kitchen");
   return result;
-}
-
-/** Carta y más pedidos para el selector de la hoja de cobro. */
-export async function getChargeMenu(): Promise<
-  ActionResult<{ categories: PublicCategory[]; topProducts: TopProduct[] }>
-> {
-  try {
-    const session = await getMyRestaurant();
-    if (!canHandleMoney(session.role)) return { ok: false, error: "No autorizado para cobrar." };
-    const [menu, topProducts] = await Promise.all([
-      getPublicMenu(session.restaurant.slug),
-      getTopProducts(session.restaurant.id),
-    ]);
-    return { ok: true, data: { categories: menu.categories, topProducts } };
-  } catch {
-    return { ok: false, error: "No se pudo cargar la carta. Intenta de nuevo." };
-  }
 }
 
 /** Vista del cliente: estado de su cuenta con el token de su sesión (cookie). */
