@@ -2786,4 +2786,6 @@ El inicio de caja se guardaba pero no se veía en ninguna pantalla. Ahora "En el
 |---|---|
 | Filas del detalle frente al total que calcula la base | mismo total (pruebas unitarias con los casos del 26 y 27 de diciembre) |
 | 1366×650 y celular 390×740 | la ventana cabe completa |
-| Quien cuenta a ciegas | no ve el detalle |
+| Quien cuenta a ciegas | no ve el detalle (prueba unitaria) |
+| Inicio $50,00, efectivo $4,00, metió $28,56, sacó $15,00, transferencia $4,00 | cajón $67,56 y la transferencia aparte |
+| Detalle del corte de ese turno | "Inicio de caja $50,00" |
