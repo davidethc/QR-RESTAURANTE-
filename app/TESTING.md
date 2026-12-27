@@ -2789,3 +2789,5 @@ El inicio de caja se guardaba pero no se veía en ninguna pantalla. Ahora "En el
 | Quien cuenta a ciegas | no ve el detalle (prueba unitaria) |
 | Inicio $50,00, efectivo $4,00, metió $28,56, sacó $15,00, transferencia $4,00 | cajón $67,56 y la transferencia aparte |
 | Detalle del corte de ese turno | "Inicio de caja $50,00" |
+
+**Subido a Raíces el 2026-12-27 (17:29)** junto con imprimir desde el celular, con respaldo previo y la migración `20261227140000`. `/api/health`, `/login` y la carta responden 200; la caja abierta y la cuenta activa quedaron intactas ($483,00 en el cajón y 16 pagos, antes y después).
