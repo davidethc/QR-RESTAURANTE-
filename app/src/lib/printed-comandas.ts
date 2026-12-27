@@ -59,12 +59,12 @@ function readPrinted(key = PRINTED_KEY): Record<string, number> {
  * Las comandas salen solas en una computadora mientras nadie lo apague: quien
  * manda el pedido no tiene que ir a imprimirlo. En un celular no hay impresora.
  */
-function autoByDefault(): boolean {
-  return !/Android|iPhone|iPad|iPod/i.test(window.navigator?.userAgent ?? "");
+export function isHandheld(): boolean {
+  return /Android|iPhone|iPad|iPod/i.test(window.navigator?.userAgent ?? "");
 }
 
 function load(): PrintedComandas {
-  let auto = autoByDefault();
+  let auto = !isHandheld();
   let copies: ComandaCopies = DEFAULT_COPIES;
   try {
     const chosen = window.localStorage.getItem(AUTO_KEY);

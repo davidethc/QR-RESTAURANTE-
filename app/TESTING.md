@@ -2756,3 +2756,22 @@ Lleva una migración que solo agrega funciones: `20261219150000_cambiar_y_quitar
 | Consola del navegador | sin errores |
 
 **Subido a Raíces el 2026-12-19 (14:47)** con respaldo previo y migración. `/api/health`, `/login` y la carta responden 200; pedidos y pagos intactos (12 y 4 antes y después).
+
+---
+
+## 2026-12-27 — Imprimir la comanda desde el celular y avisos cuando Chrome pide un clic (base local)
+
+Raíces avisó que las comandas del celular "se van a la computadora y de ahí hay que mandarlas a imprimir". En los registros del servidor, la computadora empezaba a imprimir 1 s después del envío, pero Chrome estaba sin `--kiosk-printing`: abría la ventana de imprimir y, mientras nadie hacía clic, el panel quedaba detenido (una comanda de las 12:43 se procesó a las 12:48).
+
+Lleva una migración que solo agrega dos políticas: `20261227140000_imprimir_desde_el_celular.sql` (canal privado `print:<restaurante>`, solo dueño y administrador). Va **antes** que el código; en un Supabase propio se aplica como `supabase_admin`. Prueba SQL: `supabase/tests/imprimir_desde_el_celular.sql` (12 casos, con ROLLBACK).
+
+| Prueba | Resultado |
+|---|---|
+| Pedido del mesero con el panel a la vista | salen solos los 2 papeles |
+| Pedido con el panel en segundo plano (simulado: sin cuadros de animación) | salen los 2 papeles; antes la impresión esperaba un cuadro que una pestaña oculta no pinta |
+| Administrador, celular: "Imprimir comanda" | los 2 papeles salen en la computadora; el celular lo confirma en 0,5 s y no abre su propia impresión |
+| Dos pestañas del panel en la computadora | 2 papeles, no 4 |
+| Computadora trabada en la ventana de imprimir (simulado, 9 s) | el celular dice "La computadora de caja no respondió"; al soltarse, la computadora avisa cómo abrir Chrome |
+| Consola del navegador | sin errores |
+
+En las pruebas `window.print` está reemplazado. **Pendiente en la computadora real:** ver que salga el papel y que en impresión directa nunca aparezca el aviso (tarda menos de 8 s).
