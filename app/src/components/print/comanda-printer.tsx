@@ -13,17 +13,19 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
+import { useRemotePrint } from "@/hooks/use-remote-print";
 import { useLiveEvents } from "@/app/(dashboard)/_components/staff-live-provider";
 import { KitchenPrintTicket } from "@/components/print/kitchen-ticket";
 import { playAlertSound } from "@/lib/alert-sound";
 import { serviceLabel, type ComandaMoney, type KitchenTicket } from "@/lib/kds";
 import { notify } from "@/lib/notifications";
-import { comandaCopies, printedComandas, type ComandaCopy } from "@/lib/printed-comandas";
+import { comandaCopies, isHandheld, printedComandas, type ComandaCopy } from "@/lib/printed-comandas";
+import { PRINT_DIALOG_MS, REMOTE_PRINT_MESSAGES } from "@/lib/remote-print";
 import { readComandaMoney, readKitchenTicket, readKitchenTickets, readPrintingSettings } from "@/lib/queries/staff-client";
 import type { PrintFontSize } from "@/types/printing";
 
 interface ComandaPrinterValue {
-  /** Imprime ya, en esta misma pantalla: sin pestaña nueva ni esperar al servidor. */
+  /** Imprime ya, en esta misma pantalla; desde un celular, en la computadora de caja. */
   print: (ticket: KitchenTicket) => void;
   /** Igual que `print`, desde una pantalla que solo conoce el id (Mesas). */
   printById: (ticketId: string) => Promise<void>;
@@ -49,9 +51,20 @@ export function useComandaPrinter(): ComandaPrinterValue | null {
 
 const NOTICE_MS = 30_000;
 const BACKGROUND_TAB_DELAY_MS = 600;
+/** Una pestaña de fondo no pinta cuadros: pasado esto se imprime igual. */
+const PAINT_TIMEOUT_MS = 250;
 /** Dos intentos de leer los precios; si ninguno llega, la comanda sale igual. */
 const MONEY_TIMEOUT_MS = 2500;
 const FALLBACK_SETTINGS = { fontSize: "normal" as PrintFontSize, timeZone: "America/Guayaquil" };
+
+/**
+ * Varias pestañas del panel abiertas: un candado por clave hace que solo una
+ * actúe. Gana la que se está mirando: las de fondo esperan un poco antes.
+ */
+async function inOneTab<T>(key: string, act: () => T | Promise<T>): Promise<T> {
+  if (document.visibilityState !== "visible") await new Promise((r) => window.setTimeout(r, BACKGROUND_TAB_DELAY_MS));
+  return navigator.locks ? navigator.locks.request(`monky-comanda-${key}`, async () => act()) : act();
+}
 
 async function comandaMoneyOrNull(ticketId: string): Promise<ComandaMoney | null> {
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -77,6 +90,10 @@ async function comandaMoneyOrNull(ticketId: string): Promise<ComandaMoney | null
  *   de página: así la impresora térmica corta entre los dos como siempre.
  * - Cada papel lleva el nombre del cliente, si lo dieron, el precio de cada
  *   plato y el total.
+ * - Desde el celular del administrador, "Imprimir" le pide el papel a esa
+ *   computadora (`useRemotePrint`) y avisa si no contestó.
+ * - Si Chrome abre la ventana de imprimir y nadie hace clic, el panel se queda
+ *   detenido y las comandas siguientes se atrasan: al soltarse, lo avisa.
  * - Recuerda en este equipo qué comandas ya se imprimieron ("Reimprimir").
  */
 export function ComandaPrinter({
@@ -107,7 +124,7 @@ export function ComandaPrinter({
 
   /** Comandas esperando sus precios: un segundo toque no las manda dos veces. */
   const preparing = useRef(new Set<string>());
-  const print = useCallback(
+  const printHere = useCallback(
     (ticket: KitchenTicket) => {
       const id = ticket.ticket_id;
       if (preparing.current.has(id)) return;
@@ -122,13 +139,54 @@ export function ComandaPrinter({
     [loadSettings]
   );
 
+  const requestRemote = useRemotePrint({
+    restaurantId,
+    enabled,
+    station: enabled && store.auto,
+    onRequest: useCallback(
+      (requestId: string, ticketId: string) =>
+        inOneTab(requestId, async () => {
+          if (!printedComandas.claim(requestId)) return null;
+          const ticket = await readKitchenTicket(restaurantId, ticketId).catch(() => null);
+          if (ticket) printHere(ticket);
+          return ticket !== null;
+        }),
+      [restaurantId, printHere]
+    ),
+  });
+
+  const printRemote = useCallback(
+    async (ticketId: string) => {
+      if (preparing.current.has(ticketId)) return;
+      preparing.current.add(ticketId);
+      const toastId = toast.loading("Enviando a la impresora…");
+      const result = await requestRemote(ticketId);
+      preparing.current.delete(ticketId);
+      const { title, description } = REMOTE_PRINT_MESSAGES[result];
+      if (result === "printing") {
+        printedComandas.markPrinted(ticketId);
+        toast.success(title, { id: toastId, duration: 4000 });
+      } else toast.error(title, { id: toastId, description, duration: 10_000 });
+    },
+    [requestRemote]
+  );
+
+  const print = useCallback(
+    (ticket: KitchenTicket) => {
+      if (isHandheld() && !printedComandas.getSnapshot().auto) void printRemote(ticket.ticket_id);
+      else printHere(ticket);
+    },
+    [printHere, printRemote]
+  );
+
   const printById = useCallback(
     async (ticketId: string) => {
+      if (isHandheld() && !printedComandas.getSnapshot().auto) return printRemote(ticketId);
       const ticket = await readKitchenTicket(restaurantId, ticketId).catch(() => null);
-      if (ticket) print(ticket);
+      if (ticket) printHere(ticket);
       else notify.error("No se pudo leer la comanda. Intenta de nuevo.");
     },
-    [restaurantId, print]
+    [restaurantId, printHere, printRemote]
   );
 
   const current = settings ? queue[0] : undefined;
@@ -148,12 +206,27 @@ export function ComandaPrinter({
     window.addEventListener("afterprint", finish, { once: true });
     // Un cuadro para que la comanda ya esté pintada; en Chrome `print()`
     // espera a que se cierre el diálogo (o sale directo en modo kiosco).
-    const frame = window.requestAnimationFrame(() => {
+    let started = false;
+    const start = () => {
+      if (started) return;
+      started = true;
+      const from = performance.now();
       window.print();
+      if (printedComandas.getSnapshot().auto && performance.now() - from > PRINT_DIALOG_MS) {
+        toast.warning("La comanda se quedó esperando un clic para imprimirse", {
+          id: "print-dialog",
+          description: "Cierra todo Chrome y ábrelo con el ícono de Caja del escritorio para que salga sola.",
+          duration: Infinity,
+          closeButton: true,
+        });
+      }
       window.setTimeout(finish, 300);
-    });
+    };
+    const frame = window.requestAnimationFrame(start);
+    const fallback = window.setTimeout(start, PAINT_TIMEOUT_MS);
     return () => {
       window.cancelAnimationFrame(frame);
+      window.clearTimeout(fallback);
       window.removeEventListener("afterprint", finish);
       root.classList.remove("comanda-printing");
     };
@@ -177,31 +250,26 @@ export function ComandaPrinter({
       const items = ticket.lines.reduce((n, l) => n + l.quantity, 0);
       const description = items === 0 ? "Cambio en el pedido" : `${items} ${items === 1 ? "producto" : "productos"}`;
       if (autoRef.current) {
-        print(ticket);
+        printHere(ticket);
         toast.success(`Imprimiendo comanda · ${place}`, { description, duration: 4000 });
+        return;
+      }
+      // En un celular solo avisa: la computadora de caja ya la está imprimiendo.
+      if (isHandheld()) {
+        toast.info(`Nueva comanda · ${place}`, { description, duration: 4000 });
         return;
       }
       toast.info(`Nueva comanda · ${place}`, {
         description,
         duration: NOTICE_MS,
-        action: { label: "Imprimir", onClick: () => print(ticket) },
+        action: { label: "Imprimir", onClick: () => printHere(ticket) },
       });
     },
-    [print]
+    [printHere]
   );
 
   const announce = useCallback(
-    (ticket: KitchenTicket) => {
-      // Varias pestañas del panel abiertas: un candado por comanda hace que
-      // solo una avise o imprima. Gana la que se está mirando: las de fondo
-      // esperan un poco antes de pedir el candado.
-      const run = () =>
-        navigator.locks
-          ? void navigator.locks.request(`monky-comanda-${ticket.ticket_id}`, async () => act(ticket))
-          : act(ticket);
-      if (document.visibilityState === "visible") run();
-      else window.setTimeout(run, BACKGROUND_TAB_DELAY_MS);
-    },
+    (ticket: KitchenTicket) => void inOneTab(ticket.ticket_id, () => act(ticket)),
     [act]
   );
 
