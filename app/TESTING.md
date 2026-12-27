@@ -2775,3 +2775,15 @@ Lleva una migración que solo agrega dos políticas: `20261227140000_imprimir_de
 | Consola del navegador | sin errores |
 
 En las pruebas `window.print` está reemplazado. **Pendiente en la computadora real:** ver que salga el papel y que en impresión directa nunca aparezca el aviso (tarda menos de 8 s).
+
+---
+
+## 2026-12-27 — "En el cajón" se abre y muestra el inicio de caja (base local)
+
+El inicio de caja se guardaba pero no se veía en ninguna pantalla. Ahora "En el cajón" se toca y muestra: inicio, efectivo cobrado, cada entrada y salida, lo que debe haber y, aparte, lo cobrado por transferencia o tarjeta. El detalle de cada corte también dice con cuánto se inició. Sin migración: `get_cash_session_summary` ya traía el dato.
+
+| Prueba | Resultado |
+|---|---|
+| Filas del detalle frente al total que calcula la base | mismo total (pruebas unitarias con los casos del 26 y 27 de diciembre) |
+| 1366×650 y celular 390×740 | la ventana cabe completa |
+| Quien cuenta a ciegas | no ve el detalle |
