@@ -2775,3 +2775,19 @@ Lleva una migración que solo agrega dos políticas: `20261227140000_imprimir_de
 | Consola del navegador | sin errores |
 
 En las pruebas `window.print` está reemplazado. **Pendiente en la computadora real:** ver que salga el papel y que en impresión directa nunca aparezca el aviso (tarda menos de 8 s).
+
+---
+
+## 2026-12-27 — "En el cajón" se abre y muestra el inicio de caja (base local)
+
+El inicio de caja se guardaba pero no se veía en ninguna pantalla. Ahora "En el cajón" se toca y muestra: inicio, efectivo cobrado, cada entrada y salida, lo que debe haber y, aparte, lo cobrado por transferencia o tarjeta. El detalle de cada corte también dice con cuánto se inició. Sin migración: `get_cash_session_summary` ya traía el dato.
+
+| Prueba | Resultado |
+|---|---|
+| Filas del detalle frente al total que calcula la base | mismo total (pruebas unitarias con los casos del 26 y 27 de diciembre) |
+| 1366×650 y celular 390×740 | la ventana cabe completa |
+| Quien cuenta a ciegas | no ve el detalle (prueba unitaria) |
+| Inicio $50,00, efectivo $4,00, metió $28,56, sacó $15,00, transferencia $4,00 | cajón $67,56 y la transferencia aparte |
+| Detalle del corte de ese turno | "Inicio de caja $50,00" |
+
+**Subido a Raíces el 2026-12-27 (17:29)** junto con imprimir desde el celular, con respaldo previo y la migración `20261227140000`. `/api/health`, `/login` y la carta responden 200; la caja abierta y la cuenta activa quedaron intactas ($483,00 en el cajón y 16 pagos, antes y después).

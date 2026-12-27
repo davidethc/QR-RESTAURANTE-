@@ -8,11 +8,13 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { StatusMetric, StatusPill, StatusStrip } from "@/components/shared/status-strip";
 import { posPressable } from "@/components/shared/pos-tone";
 import { useMediaQuery } from "@/hooks/use-media-query";
+import { cashDrawer } from "@/lib/cash-drawer";
 import { cn, formatPrice } from "@/lib/utils";
 import type { Bill, CashSessionSummary, OpenBillSummary } from "@/types/billing";
 import type { ClosedBillToday } from "@/lib/queries/cash";
 import { BillQueue } from "./bill-queue";
 import { CashCutButton, CashCutWizard } from "./cash-cut-wizard";
+import { CashDrawerMetric } from "./cash-drawer-metric";
 import { CashFlowActions } from "./cash-flow-actions";
 import { useChargeSheet } from "./charge-sheet-host";
 import { CheckoutPanel } from "./checkout/checkout-panel";
@@ -133,6 +135,7 @@ export function CashWorkspace({
     ? new Intl.DateTimeFormat("es-EC", { hour: "2-digit", minute: "2-digit", timeZone }).format(new Date(active.opened_at))
     : null;
   const cash = active.by_method?.find((m) => m.method === "CASH");
+  const drawer = cashDrawer(active);
   const owed = queue.filter((b) => b.balance > 0);
   const owedTotal = owed.reduce((sum, b) => sum + b.balance, 0);
   const salesTotal = closedToday.reduce((sum, b) => sum + b.total, 0);
@@ -182,8 +185,8 @@ export function CashWorkspace({
         }
         metrics={
           <>
-            {active.can_see_expected && cash ? (
-              <StatusMetric label="En el cajón" value={formatPrice(cash.expected)} tone="money-in" icon={Banknote} />
+            {drawer ? (
+              <CashDrawerMetric drawer={drawer} openedAt={openedAt} />
             ) : (
               <StatusMetric label="Cobrado en efectivo" value={formatPrice(cash?.payments_total ?? 0)} tone="money-in" icon={Banknote} />
             )}

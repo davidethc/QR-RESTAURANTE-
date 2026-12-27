@@ -62,8 +62,9 @@ export default async function CutDetailPage({ params }: { params: Promise<{ id: 
           </div>
         )}
 
-        <section aria-label="Resumen" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <section aria-label="Resumen" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
           <Stat label="Realizado por" value={cut?.closed_by_name ?? "—"} />
+          <Stat label="Inicio de caja" value={formatPrice(s.opening_float ?? 0)} money />
           <Stat label="Fondo que queda" value={s.cash_float_left == null ? "—" : formatPrice(s.cash_float_left)} money />
           <Stat label="Efectivo retirado" value={s.cash_to_withdraw == null ? "—" : formatPrice(s.cash_to_withdraw)} money />
           <Stat

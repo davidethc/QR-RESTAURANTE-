@@ -11,7 +11,9 @@
 -- usa el canal.
 --
 -- realtime.messages es de supabase_realtime_admin: en un Supabase propio se
--- aplica como supabase_admin.
+-- aplica como supabase_admin y con `psql --single-transaction`: crear una
+-- política bloquea la tabla y los pedidos también escriben en ella, así que el
+-- lock_timeout de abajo tiene que valer (fuera de una transacción no hace nada).
 --
 -- Rollback: drop policy "print_channel_read_by_manager" on realtime.messages;
 --           drop policy "print_channel_write_by_manager" on realtime.messages;
